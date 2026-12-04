@@ -1,0 +1,315 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { colorPalette } from "../data";
+import { useHousehold } from "../store";
+import type { Chore, ColorName, Expense, StockStatus } from "../types";
+import { ThemeSwitch } from "./Layout";
+import { Field, Modal } from "./ui";
+
+export function Modals() {
+  const household = useHousehold();
+  const { modal, closeModal } = household;
+  if (!modal) return null;
+
+  const title = {
+    chore: "add a chore",
+    invite: "invite a roommate",
+    expense: "add an expense",
+    item: "add a supply",
+    restock: "request a restock",
+    roles: "member roles",
+    plus: "add something",
+    settings: "settings",
+  }[modal.type];
+
+  return (
+    <Modal title={title} onClose={closeModal}>
+      {modal.type === "chore" ? <ChoreForm /> : null}
+      {modal.type === "invite" ? <InviteForm /> : null}
+      {modal.type === "expense" ? <ExpenseForm /> : null}
+      {modal.type === "item" ? <ItemForm /> : null}
+      {modal.type === "restock" ? <RestockForm itemId={modal.itemId} /> : null}
+      {modal.type === "roles" ? <RolesForm /> : null}
+      {modal.type === "plus" ? <PlusSheet /> : null}
+      {modal.type === "settings" ? <SettingsSheet /> : null}
+    </Modal>
+  );
+}
+
+function ChoreForm() {
+  const { addChore, roommates } = useHousehold();
+  const [name, setName] = useState("");
+  const [difficulty, setDifficulty] = useState<Chore["difficulty"]>(2);
+  const [minutes, setMinutes] = useState(15);
+  const [score, setScore] = useState(10);
+  const [type, setType] = useState<Chore["type"]>("individual");
+  const [assigneeId, setAssigneeId] = useState(roommates[0]?.id ?? "alex");
+  const [frequency, setFrequency] = useState("weekly");
+  const [category, setCategory] = useState<Chore["category"]>("cleaning");
+  const [error, setError] = useState("");
+
+  return (
+    <form
+      className="stack-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!name.trim()) {
+          setError("give the chore a name");
+          return;
+        }
+        addChore({
+          name: name.trim(),
+          difficulty,
+          minutes: Number(minutes) || 10,
+          score: Number(score) || 5,
+          type,
+          category,
+          assigneeId: type === "collaborative" ? "collaborative" : assigneeId,
+          frequency,
+        });
+      }}
+    >
+      <Field label="chore">
+        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="wipe the counters" />
+      </Field>
+      <div className="form-grid">
+        <Field label="difficulty">
+          <select value={difficulty} onChange={(event) => setDifficulty(Number(event.target.value) as Chore["difficulty"])}>
+            <option value={1}>easy</option>
+            <option value={2}>medium</option>
+            <option value={3}>hard</option>
+          </select>
+        </Field>
+        <Field label="minutes">
+          <input type="number" min={1} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} />
+        </Field>
+        <Field label="score">
+          <input type="number" min={1} value={score} onChange={(event) => setScore(Number(event.target.value))} />
+        </Field>
+        <Field label="type">
+          <select value={type} onChange={(event) => setType(event.target.value as Chore["type"])}>
+            <option value="individual">individual</option>
+            <option value="collaborative">collaborative</option>
+          </select>
+        </Field>
+      </div>
+      {type === "individual" ? (
+        <Field label="assigned to">
+          <select value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
+            {roommates.map((roommate) => (
+              <option key={roommate.id} value={roommate.id}>{roommate.name}</option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
+      <div className="form-grid">
+        <Field label="resets">
+          <select value={frequency} onChange={(event) => setFrequency(event.target.value)}>
+            <option value="daily">daily</option>
+            <option value="weekly">weekly</option>
+            <option value="2× / week">2× / week</option>
+            <option value="biweekly">biweekly</option>
+            <option value="monthly">monthly</option>
+          </select>
+        </Field>
+        <Field label="category">
+          <select value={category} onChange={(event) => setCategory(event.target.value as Chore["category"])}>
+            <option value="cleaning">cleaning</option>
+            <option value="kitchen">kitchen</option>
+            <option value="laundry">laundry</option>
+            <option value="supplies">supplies</option>
+            <option value="maintenance">maintenance</option>
+            <option value="shared">shared</option>
+            <option value="other">other</option>
+          </select>
+        </Field>
+      </div>
+      {error ? <p className="form-error">{error}</p> : null}
+      <button className="btn btn-dark" type="submit">add chore</button>
+    </form>
+  );
+}
+
+function InviteForm() {
+  const { addRoommate } = useHousehold();
+  const [name, setName] = useState("");
+  const [duties, setDuties] = useState("");
+  const [color, setColor] = useState<ColorName>("pink");
+  const [error, setError] = useState("");
+
+  return (
+    <form
+      className="stack-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!name.trim()) {
+          setError("add their name");
+          return;
+        }
+        addRoommate({ name, duties, color });
+      }}
+    >
+      <Field label="name"><input value={name} onChange={(event) => setName(event.target.value)} placeholder="jordan" /></Field>
+      <Field label="usual chores"><input value={duties} onChange={(event) => setDuties(event.target.value)} placeholder="kitchen, plants" /></Field>
+      <Field label="color">
+        <select value={color} onChange={(event) => setColor(event.target.value as ColorName)}>
+          {colorPalette.map((swatch) => <option key={swatch} value={swatch}>{swatch}</option>)}
+        </select>
+      </Field>
+      {error ? <p className="form-error">{error}</p> : null}
+      <button className="btn btn-dark" type="submit">add roommate</button>
+    </form>
+  );
+}
+
+function ExpenseForm() {
+  const { addExpense } = useHousehold();
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("20");
+  const [due, setDue] = useState("2026-01-25");
+  const [icon, setIcon] = useState<Expense["icon"]>("other");
+  const [error, setError] = useState("");
+
+  return (
+    <form
+      className="stack-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const value = Number(amount);
+        if (!name.trim() || !value) {
+          setError("add a name and an amount");
+          return;
+        }
+        addExpense({ name, amount: value, due, icon });
+      }}
+    >
+      <Field label="expense"><input value={name} onChange={(event) => setName(event.target.value)} placeholder="groceries" /></Field>
+      <div className="form-grid">
+        <Field label="amount"><input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
+        <Field label="due date"><input type="date" value={due} onChange={(event) => setDue(event.target.value)} /></Field>
+      </div>
+      <Field label="category">
+        <select value={icon} onChange={(event) => setIcon(event.target.value as Expense["icon"])}>
+          <option value="rent">rent</option>
+          <option value="electric">electric</option>
+          <option value="wifi">wifi</option>
+          <option value="water">water</option>
+          <option value="groceries">groceries</option>
+          <option value="other">other</option>
+        </select>
+      </Field>
+      {error ? <p className="form-error">{error}</p> : null}
+      <button className="btn btn-dark" type="submit">add expense</button>
+    </form>
+  );
+}
+
+function ItemForm() {
+  const { addItem } = useHousehold();
+  const [name, setName] = useState("");
+  const [stockLabel, setStockLabel] = useState("1 left");
+  const [status, setStatus] = useState<StockStatus>("low stock");
+  const [error, setError] = useState("");
+
+  return (
+    <form
+      className="stack-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!name.trim()) {
+          setError("name the supply");
+          return;
+        }
+        addItem({ name, stockLabel, status });
+      }}
+    >
+      <Field label="item"><input value={name} onChange={(event) => setName(event.target.value)} placeholder="sponges" /></Field>
+      <div className="form-grid">
+        <Field label="stock"><input value={stockLabel} onChange={(event) => setStockLabel(event.target.value)} /></Field>
+        <Field label="status">
+          <select value={status} onChange={(event) => setStatus(event.target.value as StockStatus)}>
+            <option value="ok">ok</option>
+            <option value="low stock">low stock</option>
+            <option value="need restock">need restock</option>
+          </select>
+        </Field>
+      </div>
+      {error ? <p className="form-error">{error}</p> : null}
+      <button className="btn btn-dark" type="submit">add item</button>
+    </form>
+  );
+}
+
+function RestockForm({ itemId }: { itemId?: string }) {
+  const { inventory, requestRestock, undoRestock } = useHousehold();
+  const low = inventory.filter((item) => item.status !== "ok" && item.status !== "good");
+  const focused = itemId ? inventory.filter((item) => item.id === itemId) : low;
+
+  return (
+    <div className="stack-form">
+      <p className="quiet">ping the house to restock a shared supply.</p>
+      {focused.map((item) => (
+        <button key={item.id} type="button" className="btn block" onClick={() => item.requested ? undoRestock(item.id) : requestRestock(item.id)}>
+          {item.requested ? `undo ${item.name}` : `request ${item.name}`}
+        </button>
+      ))}
+      {focused.length === 0 ? <p>everything is stocked.</p> : null}
+    </div>
+  );
+}
+
+function RolesForm() {
+  const { roommates, roles, setRole, closeModal } = useHousehold();
+  return (
+    <div className="stack-form">
+      {roommates.map((roommate) => (
+        <label className="role-row" key={roommate.id}>
+          <span>{roommate.name}{roommate.isYou ? " (you)" : ""}</span>
+          <select value={roles[roommate.id] ?? "member"} onChange={(event) => setRole(roommate.id, event.target.value as "admin" | "member")}>
+            <option value="admin">admin</option>
+            <option value="member">member</option>
+          </select>
+        </label>
+      ))}
+      <button type="button" className="btn btn-dark" onClick={closeModal}>done</button>
+    </div>
+  );
+}
+
+function PlusSheet() {
+  const { openModal, closeModal } = useHousehold();
+  const navigate = useNavigate();
+  const go = (type: "chore" | "invite" | "expense" | "item") => openModal({ type });
+  return (
+    <div className="stack-form">
+      <button type="button" className="btn btn-blue" onClick={() => go("chore")}>add chore</button>
+      <button type="button" className="btn btn-pink" onClick={() => go("invite")}>invite roommate</button>
+      <button type="button" className="btn btn-yellow" onClick={() => go("expense")}>add expense</button>
+      <button type="button" className="btn" onClick={() => go("item")}>add supply</button>
+      <button type="button" className="btn" onClick={() => { closeModal(); navigate("/swap"); }}>request a chore switch</button>
+    </div>
+  );
+}
+
+function SettingsSheet() {
+  const { resetDemo, closeModal } = useHousehold();
+  const navigate = useNavigate();
+  const jump = (path: string) => {
+    closeModal();
+    navigate(path);
+  };
+  return (
+    <div className="stack-form">
+      <div className="theme-row">
+        <span>dark mode</span>
+        <ThemeSwitch />
+      </div>
+      <button type="button" className="btn" onClick={() => jump("/schedule")}>chore reset & schedule</button>
+      <button type="button" className="btn" onClick={() => jump("/schedule/vote")}>vote on the schedule</button>
+      <button type="button" className="btn" onClick={() => jump("/schedule/vacation")}>vacation mode</button>
+      <button type="button" className="btn" onClick={() => jump("/schedule/integrations")}>calendar & to-do</button>
+      <button type="button" className="btn" onClick={() => jump("/wrapped")}>roommate wrapped</button>
+      <button type="button" className="btn btn-ghost" onClick={resetDemo}>reset sample data</button>
+    </div>
+  );
+}
