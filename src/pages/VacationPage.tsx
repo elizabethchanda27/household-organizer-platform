@@ -28,7 +28,7 @@ export function VacationPage() {
 
   return (
     <div className="vacation-page">
-      <Back to="/schedule" label="back to schedule" />
+      <Back to="/schedule" />
       <header className="page-head">
         <div>
           <h1 className="display small">vacation mode.</h1>

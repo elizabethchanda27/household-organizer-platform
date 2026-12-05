@@ -22,7 +22,7 @@ export function VotePage() {
 
   return (
     <div className="vote-page">
-      <Back to="/schedule" label="back to schedule" />
+      <Back to="/schedule" />
       <header className="page-head">
         <div>
           <h1 className="display small">vote on schedule.</h1>

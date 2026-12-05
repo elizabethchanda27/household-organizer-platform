@@ -56,7 +56,7 @@ export function HomePage() {
               <button type="button" className="qa blue" onClick={() => openModal({ type: "chore" })}><IconPlus /> add chore</button>
               <button type="button" className="qa pink" onClick={() => openModal({ type: "invite" })}><IconUsers /> invite roommate</button>
               <Link className="qa yellow" to="/swap"><IconSwap /> swap chore</Link>
-              <Link className="qa gray" to="/schedule/integrations"><IconCalendar /> sync to calendar</Link>
+              <button type="button" className="qa gray" onClick={() => openModal({ type: "calendar" })}><IconCalendar /> sync to calendar</button>
             </div>
           </article>
         </div>

@@ -193,6 +193,7 @@ export type ModalState =
   | { type: "roles" }
   | { type: "plus" }
   | { type: "settings" }
+  | { type: "calendar" }
   | null;
 
 /** Records shaped like the household API. The screens keep their own view of this data. */

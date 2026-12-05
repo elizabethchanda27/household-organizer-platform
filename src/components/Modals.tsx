@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { downloadCalendar, openAppleCalendar, openGoogleCalendar, openOutlookCalendar } from "../calendar";
 import { useHousehold } from "../store";
 import type { Chore, Expense, StockStatus } from "../types";
 import { ThemeSwitch } from "./Layout";
@@ -20,6 +21,7 @@ export function Modals() {
     roles: "member roles",
     plus: "add something",
     settings: "settings",
+    calendar: "sync to a calendar",
   }[modal.type];
 
   return (
@@ -32,6 +34,7 @@ export function Modals() {
       {modal.type === "roles" ? <RolesForm /> : null}
       {modal.type === "plus" ? <PlusSheet /> : null}
       {modal.type === "settings" ? <SettingsSheet /> : null}
+      {modal.type === "calendar" ? <CalendarSyncSheet /> : null}
     </Modal>
   );
 }
@@ -251,6 +254,45 @@ function RolesForm() {
         </label>
       ))}
       <button type="button" className="btn btn-dark" onClick={closeModal}>done</button>
+    </div>
+  );
+}
+
+function CalendarSyncSheet() {
+  const household = useHousehold();
+  const { closeModal, showToast } = household;
+
+  function google() {
+    const count = openGoogleCalendar(household);
+    showToast(count > 0 ? "opened google calendar. press save to add it." : count === 0 ? "nothing open to sync yet" : "allow popups, then try again");
+    if (count > 0) closeModal();
+  }
+
+  function apple() {
+    const count = openAppleCalendar(household);
+    showToast(count > 0 ? "opened apple calendar." : count === 0 ? "nothing open to sync yet" : "allow popups, then try again");
+    if (count > 0) closeModal();
+  }
+
+  function outlook() {
+    const count = openOutlookCalendar(household);
+    showToast(count > 0 ? "opened outlook. press save to add it." : count === 0 ? "nothing open to sync yet" : "allow popups, then try again");
+    if (count > 0) closeModal();
+  }
+
+  function file() {
+    const count = downloadCalendar(household);
+    showToast(count > 0 ? "downloaded roominate.ics" : "nothing open to sync yet");
+    if (count > 0) closeModal();
+  }
+
+  return (
+    <div className="stack-form">
+      <p className="quiet">open chores and unpaid bills for this cycle.</p>
+      <button type="button" className="btn btn-blue block" onClick={google}>google calendar</button>
+      <button type="button" className="btn btn-pink block" onClick={apple}>apple calendar</button>
+      <button type="button" className="btn btn-yellow block" onClick={outlook}>outlook</button>
+      <button type="button" className="btn btn-green block" onClick={file}>download calendar file</button>
     </div>
   );
 }

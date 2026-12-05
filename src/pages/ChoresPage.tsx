@@ -4,7 +4,6 @@ import { useHousehold } from "../store";
 import { Bunny, Disc, Heart, Polaroid, SkyPhoto, Star, Vinyl } from "../components/illustrations";
 import { IconCalendar, IconList, IconMore, IconPlane, IconShare, IconSwap } from "../components/icons";
 import { Check, Dots, PersonPill, Pill, ProgressMeter, RoommateCard } from "../components/ui";
-import { downloadCalendar } from "../calendar";
 import { cx, cycleLabel, fairnessScore, money, nextResetLabel, thisMonth } from "../utils";
 
 export function ChoresPage() {
@@ -43,20 +42,17 @@ export function ChoresPage() {
   const houseScore = chores.reduce((sum, chore) => sum + chore.score, 0);
 
   function pushTools(kind: "calendar" | "todo") {
-    const ready = kind === "calendar"
-      ? integrations.autoCalendar || integrations.google || integrations.apple
-      : integrations.autoTodo || integrations.todoist || integrations.notion;
+    if (kind === "calendar") {
+      openModal({ type: "calendar" });
+      return;
+    }
+    const ready = integrations.autoTodo || integrations.todoist || integrations.notion;
     if (!ready) {
-      showToast(kind === "calendar" ? "connect a calendar first" : "connect a to-do app first");
+      showToast("connect a to-do app first");
       navigate("/schedule/integrations");
       return;
     }
     const open = chores.filter((chore) => chore.assigneeId === currentUserId && !chore.completed);
-    if (kind === "calendar") {
-      const count = downloadCalendar(household);
-      showToast(`calendar file downloaded (${count} event${count === 1 ? "" : "s"}) — open it to add to your calendar`);
-      return;
-    }
     const list = open.map((chore) => `- ${chore.name}`).join("\n");
     void navigator.clipboard?.writeText(list).catch(() => undefined);
     showToast(`copied ${open.length} open chore${open.length === 1 ? "" : "s"} — paste into your to-do app`);

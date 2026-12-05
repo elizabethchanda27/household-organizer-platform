@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from "@supabase/ssr";
+import "../../ws-polyfill";
 
 export function createSupabaseServerClient(req: IncomingMessage, res: ServerResponse) {
   return createServerClient(

@@ -2,7 +2,6 @@ import { Back } from "../components/ui";
 import { Star } from "../components/illustrations";
 import { useHousehold } from "../store";
 import type { Integrations } from "../types";
-import { downloadCalendar } from "../calendar";
 import { cx } from "../utils";
 
 const apps: { key: keyof Integrations; name: string; mark: string }[] = [
@@ -13,17 +12,11 @@ const apps: { key: keyof Integrations; name: string; mark: string }[] = [
 ];
 
 export function IntegrationsPage() {
-  const household = useHousehold();
-  const { integrations, toggleIntegration, showToast } = household;
-
-  function download() {
-    const count = downloadCalendar(household);
-    showToast(`downloaded roominate.ics with ${count} event${count === 1 ? "" : "s"}`);
-  }
+  const { integrations, toggleIntegration, openModal } = useHousehold();
 
   return (
     <div className="integrations-page">
-      <Back to="/schedule" label="back to schedule" />
+      <Back to="/schedule" />
       <header className="page-head">
         <div>
           <h1 className="display small">reminders & integrations</h1>
@@ -32,10 +25,9 @@ export function IntegrationsPage() {
         <Star size={28} />
       </header>
       <article className="card">
-        <h2 className="card-title">export to your calendar</h2>
-        <p>download your open chores (due at the end of this cycle) and your unpaid bills as a calendar file.</p>
-        <p className="quiet">google calendar: settings → import & export → import. apple calendar or outlook: open the file.</p>
-        <button type="button" className="btn btn-dark" onClick={download}>download calendar file (.ics)</button>
+        <h2 className="card-title">sync to a calendar</h2>
+        <p>pick google calendar, apple calendar, outlook, or a calendar file.</p>
+        <button type="button" className="btn btn-dark" onClick={() => openModal({ type: "calendar" })}>choose a calendar</button>
       </article>
       <article className="card toggle-card">
         <div>

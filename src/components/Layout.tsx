@@ -44,7 +44,7 @@ export function ThemeSwitch() {
 }
 
 export function Layout() {
-  const { notices, notifOpen, toggleNotif, openModal, toast, theme } = useHousehold();
+  const { notices, notifOpen, toggleNotif, openModal, toast, theme, signOut } = useHousehold();
   const navigate = useNavigate();
 
   return (
@@ -68,6 +68,13 @@ export function Layout() {
             <span>dark mode</span>
             <ThemeSwitch />
           </div>
+          <button
+            type="button"
+            className="nav-link sign-out"
+            onClick={signOut}
+          >
+            sign out
+          </button>
           <div className="mascot">
             <Star className="mascot-star" size={22} fill="#ffe08a" />
             <Bunny pose="sit" size={118} shirt="#ff5d6c" />
