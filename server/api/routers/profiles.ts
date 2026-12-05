@@ -53,7 +53,19 @@ const setTheme = protectedProcedure.input(ThemeInput).mutation(async ({ ctx, inp
   await db.update(profilesTable).set({ theme: input.theme }).where(eq(profilesTable.id, ctx.subject.id));
 });
 
-const iconsDir = join(dirname(fileURLToPath(import.meta.url)), "../../../images/icons");
+// Dev runs this file from server/api/routers. The Vercel build bundles it to
+// server/build/handler.js, so the same relative path would miss the pictures.
+function assetDir(...parts: string[]): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    join(process.cwd(), "images", ...parts),
+    join(here, "../../../images", ...parts),
+    join(here, "../../images", ...parts),
+  ];
+  return candidates.find((dir) => existsSync(dir)) ?? candidates[0];
+}
+
+const iconsDir = assetDir("icons");
 
 function offeredIcons(): Set<string> {
   return new Set(
@@ -72,7 +84,7 @@ const setIcon = protectedProcedure.input(IconInput).mutation(async ({ ctx, input
   await db.update(profilesTable).set({ accessory: icon }).where(eq(profilesTable.id, ctx.subject.id));
 });
 
-const imagesDir = join(dirname(fileURLToPath(import.meta.url)), "../../../images");
+const imagesDir = assetDir();
 
 // Pictures that live directly in images/. The icons folder is a subfolder, so it stays out.
 function offeredStickers(): Set<string> {
