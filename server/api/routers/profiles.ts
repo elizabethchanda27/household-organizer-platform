@@ -96,7 +96,11 @@ const setStickers = protectedProcedure.input(StickersInput).mutation(async ({ ct
   if (input.hidden.some((id) => !allowedDecor.has(id))) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "unknown decoration" });
   }
-  const stickers = boardText({ cabinet: chosen, placed: input.placed, hidden: input.hidden });
+  const stickers = boardText({
+    cabinet: chosen,
+    placed: input.placed.map((sticker) => ({ ...sticker, s: sticker.s ?? 72 })),
+    hidden: input.hidden,
+  });
   await db.update(profilesTable).set({ stickers }).where(eq(profilesTable.id, ctx.subject.id));
 });
 

@@ -314,7 +314,7 @@ export interface AppState {
   scheduleFinalized: boolean;
   roles: Record<string, "admin" | "member">;
   stickers: string[];
-  placed: { n: number; id: string; page: string; x: number; y: number }[];
+  placed: { n: number; id: string; page: string; x: number; y: number; s: number }[];
   hiddenDecor: string[];
   month: MonthKey;
   expenseView: ExpenseTab;

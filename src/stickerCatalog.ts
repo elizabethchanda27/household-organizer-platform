@@ -1,6 +1,14 @@
 // How many stickers one person can keep in the sidebar cabinet.
 export const STICKER_LIMIT = 36;
 export const PLACED_LIMIT = 24;
+export const STICKER_SIZE = 72;
+export const STICKER_MIN = 40;
+export const STICKER_MAX = 220;
+
+export function clampStickerSize(value: number): number {
+  if (!Number.isFinite(value)) return STICKER_SIZE;
+  return Math.min(STICKER_MAX, Math.max(STICKER_MIN, Math.round(value)));
+}
 
 // Decorations already built into the pages. Hiding one stores its id.
 export const decorIds = [
@@ -27,6 +35,7 @@ export interface PlacedSticker {
   page: string;
   x: number;
   y: number;
+  s: number;
 }
 
 export interface StickerBoard {
@@ -74,6 +83,7 @@ function packPlaced(values: unknown): PlacedSticker[] {
       page,
       x: Math.min(100, Math.max(0, x)),
       y: Math.min(100, Math.max(0, y)),
+      s: clampStickerSize(Number(row.s)),
     });
     if (placed.length >= PLACED_LIMIT) break;
   }

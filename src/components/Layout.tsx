@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ProfileFace } from "./ui";
 import {
@@ -17,6 +17,7 @@ import {
 import { Modals } from "./Modals";
 import { SearchField } from "./ui";
 import { useHousehold } from "../store";
+import { clampStickerSize, PLACED_LIMIT, STICKER_SIZE } from "../stickerCatalog";
 import { stickerLabel, stickerUrl } from "../stickers";
 import { cx } from "../utils";
 
@@ -46,17 +47,27 @@ export function ThemeSwitch() {
   );
 }
 
-type Drag = { kind: "new"; id: string; x: number; y: number } | { kind: "move"; n: number; id: string; x: number; y: number };
+type PendingSticker = { id: string; page: string; x: number; y: number; s: number };
+type Drag =
+  | { kind: "new"; id: string; x: number; y: number }
+  | { kind: "pending"; id: string; x: number; y: number }
+  | { kind: "move"; n: number; id: string; x: number; y: number };
 
 export function Layout() {
   const {
     notices, notifOpen, toggleNotif, openModal, toast, theme, toggleTheme, signOut, currentUser,
-    stickers, setStickers, placed, placeSticker, movePlaced, removePlaced, restoreDecor,
+    stickers, setStickers, placed, placeSticker, movePlaced, resizePlaced, removePlaced, restoreDecor,
   } = useHousehold();
   const navigate = useNavigate();
   const location = useLocation();
   const [ghost, setGhost] = useState<Drag | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [pending, setPending] = useState<PendingSticker | null>(null);
+  const [liveSize, setLiveSize] = useState<{ n: number; s: number } | null>(null);
+
+  useEffect(() => {
+    setPending((current) => (current && current.page !== location.pathname ? null : current));
+  }, [location.pathname]);
 
   function beginDrag(next: Drag) {
     setGhost(next);
@@ -74,8 +85,33 @@ export function Layout() {
       if (!inside) return;
       const x = Math.min(92, Math.max(4, ((event.clientX - rect.left) / rect.width) * 100));
       const y = Math.min(94, Math.max(4, ((event.clientY - rect.top) / rect.height) * 100));
-      if (next.kind === "new") placeSticker(next.id, location.pathname, x, y);
-      else movePlaced(next.n, x, y);
+      if (next.kind === "new") {
+        if (placed.length >= PLACED_LIMIT) {
+          placeSticker(next.id, location.pathname, x, y);
+          return;
+        }
+        setPending({ id: next.id, page: location.pathname, x, y, s: STICKER_SIZE });
+      } else if (next.kind === "pending") {
+        setPending((current) => (current ? { ...current, x, y } : current));
+      } else movePlaced(next.n, x, y);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  function beginResize(event: ReactPointerEvent, start: number, onChange: (size: number) => void, onDone: (size: number) => void) {
+    event.preventDefault();
+    event.stopPropagation();
+    const origin = event.clientX;
+    let size = start;
+    const move = (pointer: PointerEvent) => {
+      size = clampStickerSize(start + (pointer.clientX - origin) * 2);
+      onChange(size);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      onDone(size);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -115,7 +151,9 @@ export function Layout() {
           >
             {removing ? "done" : "remove"}
           </button>
-          <p className="cabinet-hint">{removing ? "hover it, then press ×." : "drag onto the page."}</p>
+          <p className="cabinet-hint">
+            {removing ? "drag the corner to resize, or press ×." : pending ? "drag the corner to resize, then confirm." : "drag onto the page, then confirm."}
+          </p>
           <div className="cabinet-board">
             {stickers.length === 0 ? (
               <p className="cabinet-empty">add stickers, then drag them onto a page</p>
@@ -185,26 +223,75 @@ export function Layout() {
           {placed.filter((sticker) => sticker.page === location.pathname).map((sticker) => {
             const url = stickerUrl(sticker.id);
             if (!url) return null;
+            const size = liveSize?.n === sticker.n ? liveSize.s : sticker.s || STICKER_SIZE;
             return (
               <div
                 key={sticker.n}
                 className="placed-sticker"
-                tabIndex={0}
-                aria-label={`Move ${stickerLabel(sticker.id)}`}
-                style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}
+                tabIndex={removing ? 0 : undefined}
+                aria-label={removing ? `Move ${stickerLabel(sticker.id)}` : stickerLabel(sticker.id)}
+                style={{ left: `${sticker.x}%`, top: `${sticker.y}%`, width: size, height: size }}
                 onPointerDown={(event) => {
-                  if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+                  if (!removing || event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
                   event.preventDefault();
                   beginDrag({ kind: "move", n: sticker.n, id: sticker.id, x: event.clientX, y: event.clientY });
                 }}
               >
                 <img src={url} alt={stickerLabel(sticker.id)} draggable={false} />
+                <button
+                  type="button"
+                  className="sticker-resize"
+                  aria-label={`Resize ${stickerLabel(sticker.id)}`}
+                  onPointerDown={(event) => beginResize(
+                    event,
+                    size,
+                    (next) => setLiveSize({ n: sticker.n, s: next }),
+                    (next) => {
+                      resizePlaced(sticker.n, next);
+                      setLiveSize(null);
+                    },
+                  )}
+                />
                 <button type="button" className="cabinet-x" aria-label={`Remove ${stickerLabel(sticker.id)} from the page`} onClick={() => removePlaced(sticker.n)}>
                   ×
                 </button>
               </div>
             );
           })}
+          {pending && pending.page === location.pathname && stickerUrl(pending.id) ? (
+            <div
+              className="placed-sticker pending"
+              style={{ left: `${pending.x}%`, top: `${pending.y}%`, width: pending.s, height: pending.s }}
+              onPointerDown={(event) => {
+                if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+                event.preventDefault();
+                beginDrag({ kind: "pending", id: pending.id, x: event.clientX, y: event.clientY });
+              }}
+            >
+              <img src={stickerUrl(pending.id)} alt="" draggable={false} />
+              <button
+                type="button"
+                className="sticker-resize"
+                aria-label="Resize sticker"
+                onPointerDown={(event) => beginResize(
+                  event,
+                  pending.s,
+                  (next) => setPending((current) => (current ? { ...current, s: next } : current)),
+                  () => undefined,
+                )}
+              />
+              <button
+                type="button"
+                className="sticker-confirm"
+                onClick={() => {
+                  placeSticker(pending.id, pending.page, pending.x, pending.y, pending.s);
+                  setPending(null);
+                }}
+              >
+                confirm
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
       {ghost && stickerUrl(ghost.id) ? (

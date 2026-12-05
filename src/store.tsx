@@ -6,7 +6,7 @@ import { api } from "./utils/trpc/api";
 import type { RouterOutputs } from "./utils/trpc/api";
 import { isAwayNow, thisMonth, uid } from "./utils";
 import { mirrorSchema } from "./schema";
-import { packStickers, PLACED_LIMIT } from "./stickerCatalog";
+import { clampStickerSize, packStickers, PLACED_LIMIT } from "./stickerCatalog";
 import type {
   AppState,
   Chore,
@@ -46,8 +46,9 @@ interface HouseholdStore extends AppState {
   setRole: (id: string, role: "admin" | "member") => void;
   setProfileIcon: (icon: string) => void;
   setStickers: (stickers: string[]) => void;
-  placeSticker: (id: string, page: string, x: number, y: number) => void;
+  placeSticker: (id: string, page: string, x: number, y: number, s?: number) => void;
   movePlaced: (n: number, x: number, y: number) => void;
+  resizePlaced: (n: number, s: number) => void;
   removePlaced: (n: number) => void;
   hideDecor: (id: string) => void;
   restoreDecor: () => void;
@@ -398,17 +399,22 @@ export function HouseholdProvider({ userId, initial, children }: ProviderProps) 
       setState((current) => withSchema(current, { ...current, stickers: next }));
       save(client.profiles.setStickers.mutate({ stickers: next, placed: state.placed, hidden: state.hiddenDecor }));
     },
-    placeSticker(id, page, x, y) {
+    placeSticker(id, page, x, y, s = 72) {
       if (state.placed.length >= PLACED_LIMIT) {
         flash((current) => current, `the pages can hold ${PLACED_LIMIT} stickers`);
         return;
       }
-      const placed = [...state.placed, { n: Date.now(), id, page, x, y }];
+      const placed = [...state.placed, { n: Date.now(), id, page, x, y, s: clampStickerSize(s) }];
       setState((current) => withSchema(current, { ...current, placed }));
       save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed, hidden: state.hiddenDecor }));
     },
     movePlaced(n, x, y) {
       const placed = state.placed.map((sticker) => (sticker.n === n ? { ...sticker, x, y } : sticker));
+      setState((current) => withSchema(current, { ...current, placed }));
+      save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed, hidden: state.hiddenDecor }));
+    },
+    resizePlaced(n, s) {
+      const placed = state.placed.map((sticker) => (sticker.n === n ? { ...sticker, s: clampStickerSize(s) } : sticker));
       setState((current) => withSchema(current, { ...current, placed }));
       save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed, hidden: state.hiddenDecor }));
     },
