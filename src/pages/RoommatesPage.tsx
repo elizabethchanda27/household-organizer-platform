@@ -1,24 +1,24 @@
 import { Star } from "../components/illustrations";
 import { RoommateCard } from "../components/ui";
 import { useHousehold } from "../store";
-import { prettyRange } from "../utils";
+import { isAwayNow, presenceLabel } from "../utils";
 
 export function RoommatesPage() {
-  const { roommates, householdName, setHouseholdName, openModal, showToast, resetDemo, vacations } = useHousehold();
+  const { roommates, householdName, setHouseholdName, openModal, showToast, signOut, vacations, inviteCode } = useHousehold();
   const awayLabel = (id: string) => {
     const trip = vacations[id];
-    return trip?.enabled ? `away · ${prettyRange(trip.from, trip.to)}` : "home";
+    return presenceLabel(trip);
   };
 
   async function copyInvite() {
-    const link = `${window.location.origin}/roommates`;
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(inviteCode);
     } catch {
       /* ignore */
     }
-    showToast("invite link copied");
+    showToast(`invite code ${inviteCode} copied`);
   }
+
 
   return (
     <div className="roommates-page">
@@ -35,7 +35,7 @@ export function RoommatesPage() {
             key={roommate.id}
             roommate={roommate}
             extra={<small>{roommate.duties}</small>}
-            badge={{ away: Boolean(vacations[roommate.id]?.enabled), label: awayLabel(roommate.id) }}
+            badge={{ away: isAwayNow(vacations[roommate.id]), label: awayLabel(roommate.id) }}
           />
         ))}
       </div>
@@ -53,9 +53,13 @@ export function RoommatesPage() {
           <span>invite link</span>
           <b>copy link →</b>
         </button>
-        <button type="button" className="set-row" onClick={resetDemo}>
-          <span>sample data</span>
-          <b>reset household →</b>
+       <button type="button" className="set-row" onClick={copyInvite}>
+          <span>invite code: {inviteCode}</span>
+          <b>copy code →</b>
+        </button>
+        <button type="button" className="set-row" onClick={signOut}>
+          <span>account</span>
+          <b>sign out →</b>
         </button>
       </article>
     </div>

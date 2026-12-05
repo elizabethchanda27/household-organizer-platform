@@ -1,6 +1,6 @@
 import type { ResetEvery, SchemaDb, Theme } from "./types";
 
-/** Paths from the household API. The app keeps these records locally until that server is connected. */
+//Paths from the household API.
 export const API_BASE = "/api";
 
 export const API_ROUTES = {
@@ -73,7 +73,7 @@ function remember(map: Record<string, number>, localId: string, used: number[]) 
   return id;
 }
 
-/** Rebuild the API records from the screen state without changing what the screen shows. */
+// Rebuild the API records from the screen state without changing what the screen shows.
 export function mirrorSchema(previous: SchemaDb | undefined, source: SchemaSource): SchemaDb {
   const keys = {
     user: { ...(previous?.keys.user ?? {}) },

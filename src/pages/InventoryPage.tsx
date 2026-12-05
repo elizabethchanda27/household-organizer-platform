@@ -4,7 +4,7 @@ import type { InventoryItem } from "../types";
 import { cx } from "../utils";
 
 export function InventoryPage() {
-  const { inventory, inventoryFilter, setInventoryFilter, requestRestock, undoRestock, openModal } = useHousehold();
+  const { inventory, inventoryFilter, setInventoryFilter, requestRestock, undoRestock, markRestocked, openModal } = useHousehold();
   const lowCount = inventory.filter((item) => item.status !== "ok" && item.status !== "good").length;
   const restockCount = inventory.filter((item) => item.status === "need restock").length;
   const visible = inventory.filter((item) => {
@@ -32,7 +32,7 @@ export function InventoryPage() {
       <article className="card table-card only-desktop">
         <table className="inv-table">
           <thead>
-            <tr><th>item</th><th>stock</th><th>status</th><th /></tr>
+            <tr><th>item</th><th>stock</th><th>status</th><th>last restocked</th><th /></tr>
           </thead>
           <tbody>
             {visible.map((item) => (
@@ -40,11 +40,15 @@ export function InventoryPage() {
                 <td><span className="item-ico" aria-hidden>{glyph(item.name)}</span> {item.name}</td>
                 <td>{item.stockLabel}</td>
                 <td><span className={cx("status", stockTone(item))}>{item.status}</span></td>
+                <td>{item.lastRestocked === "—" ? "—" : `${item.lastRestocked} · ${item.restockedBy}`}</td>
                 <td>
                   {item.status === "ok" || item.status === "good" ? null : item.requested ? (
                     <button type="button" className="btn tiny" onClick={() => undoRestock(item.id)}>undo</button>
                   ) : (
                     <button type="button" className="btn tiny" onClick={() => requestRestock(item.id)}>request</button>
+                  )}
+                  {item.status === "ok" || item.status === "good" ? null : (
+                    <button type="button" className="btn tiny" onClick={() => markRestocked(item.id)}>restocked</button>
                   )}
                 </td>
               </tr>
@@ -71,6 +75,9 @@ export function InventoryPage() {
               <button type="button" className="btn tiny" onClick={() => undoRestock(item.id)}>undo</button>
             ) : item.status === "ok" || item.status === "good" ? null : (
               <button type="button" className="btn tiny" onClick={() => requestRestock(item.id)}>request</button>
+            )}
+            {item.status === "ok" || item.status === "good" ? null : (
+              <button type="button" className="btn tiny" onClick={() => markRestocked(item.id)}>restocked</button>
             )}
           </div>
         ))}

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { colorPalette } from "../data";
 import { useHousehold } from "../store";
-import type { Chore, ColorName, Expense, StockStatus } from "../types";
+import type { Chore, Expense, StockStatus } from "../types";
 import { ThemeSwitch } from "./Layout";
 import { Field, Modal } from "./ui";
+import { todayIso } from "../utils";
 
 export function Modals() {
   const household = useHousehold();
@@ -43,7 +43,7 @@ function ChoreForm() {
   const [minutes, setMinutes] = useState(15);
   const [score, setScore] = useState(10);
   const [type, setType] = useState<Chore["type"]>("individual");
-  const [assigneeId, setAssigneeId] = useState(roommates[0]?.id ?? "alex");
+  const [assigneeId, setAssigneeId] = useState(roommates[0]?.id ?? "");
   const [frequency, setFrequency] = useState("weekly");
   const [category, setCategory] = useState<Chore["category"]>("cleaning");
   const [error, setError] = useState("");
@@ -131,34 +131,13 @@ function ChoreForm() {
 }
 
 function InviteForm() {
-  const { addRoommate } = useHousehold();
-  const [name, setName] = useState("");
-  const [duties, setDuties] = useState("");
-  const [color, setColor] = useState<ColorName>("pink");
-  const [error, setError] = useState("");
-
+  const { addRoommate, inviteCode } = useHousehold();
   return (
-    <form
-      className="stack-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!name.trim()) {
-          setError("add their name");
-          return;
-        }
-        addRoommate({ name, duties, color });
-      }}
-    >
-      <Field label="name"><input value={name} onChange={(event) => setName(event.target.value)} placeholder="jordan" /></Field>
-      <Field label="usual chores"><input value={duties} onChange={(event) => setDuties(event.target.value)} placeholder="kitchen, plants" /></Field>
-      <Field label="color">
-        <select value={color} onChange={(event) => setColor(event.target.value as ColorName)}>
-          {colorPalette.map((swatch) => <option key={swatch} value={swatch}>{swatch}</option>)}
-        </select>
-      </Field>
-      {error ? <p className="form-error">{error}</p> : null}
-      <button className="btn btn-dark" type="submit">add roommate</button>
-    </form>
+    <div className="stack-form">
+      <p className="quiet">roommates join by signing up and entering this invite code:</p>
+      <Field label="invite code"><input value={inviteCode} readOnly onFocus={(event) => event.target.select()} /></Field>
+      <button className="btn btn-dark" type="button" onClick={() => addRoommate({ name: "", duties: "", color: "pink" })}>copy invite code</button>
+    </div>
   );
 }
 
@@ -166,7 +145,7 @@ function ExpenseForm() {
   const { addExpense } = useHousehold();
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("20");
-  const [due, setDue] = useState("2026-01-25");
+  const [due, setDue] = useState(todayIso);
   const [icon, setIcon] = useState<Expense["icon"]>("other");
   const [error, setError] = useState("");
 
@@ -292,7 +271,7 @@ function PlusSheet() {
 }
 
 function SettingsSheet() {
-  const { resetDemo, closeModal } = useHousehold();
+  const { signOut, closeModal } = useHousehold();
   const navigate = useNavigate();
   const jump = (path: string) => {
     closeModal();
@@ -309,7 +288,7 @@ function SettingsSheet() {
       <button type="button" className="btn" onClick={() => jump("/schedule/vacation")}>vacation mode</button>
       <button type="button" className="btn" onClick={() => jump("/schedule/integrations")}>calendar & to-do</button>
       <button type="button" className="btn" onClick={() => jump("/wrapped")}>roommate wrapped</button>
-      <button type="button" className="btn btn-ghost" onClick={resetDemo}>reset sample data</button>
+      <button type="button" className="btn btn-ghost" onClick={signOut}>reset sample data</button>
     </div>
   );
 }

@@ -15,7 +15,7 @@ import type {
   Vacation,
 } from "./types";
 
-/** Sample household. Screen data stays here, and a matching API record is kept beside it. */
+//Sample household. Screen data stays here, and a matching API record is kept beside it.
 export const CURRENT_USER_ID = "alex";
 export const DEMO_WEEK = "week 04 / jan 20 – jan 26";
 export const STORAGE_KEY = "roominate-v1";
@@ -259,6 +259,8 @@ export function createSeed(): AppState {
     ],
     resetEvery: "weekly",
     customDays: 10,
+    lastReset: new Date().toISOString(),
+    history: [],
     vacations: {
       alex: vacation(),
       jamie: vacation(),
