@@ -43,20 +43,20 @@ function Create() {
   const navigate = useNavigate();
   const requested = params.get("chore");
   const mine = chores.filter((chore) => chore.assigneeId === currentUserId);
-  const others = chores.filter((chore) => chore.assigneeId !== currentUserId);
-  const initialGive = mine.some((chore) => chore.id === requested) ? requested! : mine[0]?.id ?? chores[0]?.id ?? "";
+  const others = chores.filter((chore) => chore.assigneeId !== currentUserId && chore.assigneeId !== "collaborative");
+  const initialGive = mine.some((chore) => chore.id === requested) ? requested! : mine[0]?.id ?? "";
   const initialTake = others.some((chore) => chore.id === requested) ? requested! : others[0]?.id ?? "";
   const [giveId, setGiveId] = useState(initialGive);
   const [takeId, setTakeId] = useState(initialTake);
   const [message, setMessage] = useState("");
-  const [approvers, setApprovers] = useState<string[]>(roommates.filter((roommate) => roommate.id !== currentUserId).map((roommate) => roommate.id));
   const [error, setError] = useState("");
   const give = chores.find((chore) => chore.id === giveId);
   const take = chores.find((chore) => chore.id === takeId);
 
-  function toggle(id: string) {
-    setApprovers((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-  }
+  const recipient = take && take.assigneeId !== "collaborative" && take.assigneeId !== currentUserId
+    ? roommates.find((roommate) => roommate.id === take.assigneeId)
+    : undefined;
+
 
   return (
     <div className="swap-page">
@@ -67,7 +67,7 @@ function Create() {
           <label>
             <span className="pill blue">you give</span>
             <select value={giveId} onChange={(event) => setGiveId(event.target.value)}>
-              {chores.map((chore) => <option key={chore.id} value={chore.id}>{chore.name}</option>)}
+              {mine.map((chore) => <option key={chore.id} value={chore.id}>{chore.name}</option>)}
             </select>
             {give ? <small>{give.minutes} min · +{give.score} pts</small> : null}
           </label>
@@ -75,7 +75,7 @@ function Create() {
           <label>
             <span className="pill pink">you take</span>
             <select value={takeId} onChange={(event) => setTakeId(event.target.value)}>
-              {chores.map((chore) => <option key={chore.id} value={chore.id}>{chore.name}</option>)}
+              {others.map((chore) => <option key={chore.id} value={chore.id}>{chore.name}</option>)}
             </select>
             {take ? <small>{take.minutes} min · +{take.score} pts</small> : null}
           </label>
@@ -85,41 +85,39 @@ function Create() {
           <textarea maxLength={120} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="can we switch this week? i have a busy lab on thurs!" />
           <small className="count">{message.length} / 120</small>
         </label>
-        <p className="label-strong">request approval from roommates</p>
-        <div className="room-grid">
-          {roommates.filter((roommate) => roommate.id !== currentUserId).map((roommate) => (
-            <RoommateCard
-              key={roommate.id}
-              roommate={roommate}
-              selected={approvers.includes(roommate.id)}
-              onClick={() => toggle(roommate.id)}
-            />
-          ))}
-        </div>
+        <p className="label-strong">who approves</p>
+        {recipient ? (
+          <div className="room-grid">
+            <RoommateCard roommate={recipient} selected extra={<small>only {recipient.name} can approve</small>} />
+          </div>
+        ) : (
+          <p className="quiet">pick a chore a roommate is doing for "you take" — they'll be the one to approve.</p>
+        )}
+        
         {error ? <p className="form-error">{error}</p> : null}
         <button
           type="button"
           className="btn btn-dark block"
           onClick={async () => {
-            if (!giveId || !takeId || giveId === takeId) {
-              setError("pick two different chores");
+            if (!giveId) {
+              setError("you don't have a chore to give yet");
               return;
             }
-            if (approvers.length === 0) {
-              setError("pick at least one roommate to approve");
+            if (!takeId || giveId === takeId) {
+              setError("pick a roommate's chore to take");
               return;
             }
-            const takeHolder = chores.find((chore) => chore.id === takeId);
-            const partner = takeHolder && takeHolder.assigneeId !== "collaborative" && takeHolder.assigneeId !== currentUserId
-              ? takeHolder.assigneeId
-              : roommates.find((roommate) => roommate.id !== currentUserId)?.id ?? currentUserId;
+            if (!recipient) {
+              setError("pick a chore that a roommate is doing");
+              return;
+            }
             const id = await createSwap({
               fromId: currentUserId,
-              toId: partner,
+              toId: recipient.id,
               giveChoreId: giveId,
               takeChoreId: takeId,
               message,
-              approverIds: approvers,
+              approverIds: [recipient.id],
             });
             if (id) navigate(`/swap/${id}`);
           }}
@@ -132,12 +130,13 @@ function Create() {
 }
 
 function Review({ swapId }: { swapId: string }) {
-  const { swaps, roommates, setApproval, declineSwap } = useHousehold();
+  const { swaps, roommates, setApproval, declineSwap, currentUserId } = useHousehold();
   const swap = swaps.find((item) => item.id === swapId);
   const from = roommates.find((roommate) => roommate.id === swap?.fromId);
   const to = roommates.find((roommate) => roommate.id === swap?.toId);
   const approved = useMemo(() => swap?.approvals.filter((approval) => approval.status === "approved").length ?? 0, [swap]);
   if (!swap || !from || !to) return null;
+  const isRecipient = swap.toId === currentUserId;
 
   return (
     <div className="swap-page">
@@ -177,9 +176,11 @@ function Review({ swapId }: { swapId: string }) {
                 key={approval.roommateId}
                 roommate={roommate}
                 selected={approval.status === "approved"}
-                disabled={swap.status !== "pending"}
+                disabled={swap.status !== "pending" || approval.roommateId !== currentUserId}
                 extra={<small>{approval.status}</small>}
-                onClick={() => setApproval(swap.id, approval.roommateId)}
+                onClick={() => {
+                  if (approval.roommateId === currentUserId) setApproval(swap.id, currentUserId);
+                }}
               />
             );
           })}
@@ -187,13 +188,12 @@ function Review({ swapId }: { swapId: string }) {
         {swap.status === "pending" ? (
           <>
             <div className="row-actions">
-              <button type="button" className="btn btn-dark" onClick={() => {
-                const next = swap.approvals.find((approval) => approval.status === "pending");
-                if (next) setApproval(swap.id, next.roommateId);
-              }}>approve</button>
-              <button type="button" className="btn" onClick={() => declineSwap(swap.id)}>decline</button>
+              <button type="button" className="btn btn-dark" disabled={!isRecipient} onClick={() => setApproval(swap.id, currentUserId)}>approve</button>
+              <button type="button" className="btn" disabled={!isRecipient} onClick={() => declineSwap(swap.id)}>decline</button>
             </div>
-            <p className="quiet">tap a roommate to record their decision. the chores switch when everyone agrees.</p>
+            <p className="quiet">
+              {isRecipient ? "approve to switch these chores." : `waiting for ${to.name} to approve.`}
+            </p>
           </>
         ) : <p className="quiet">this request is closed.</p>}
       </article>
