@@ -259,6 +259,8 @@ export function createSeed(): AppState {
     ],
     resetEvery: "weekly",
     customDays: 10,
+    lastReset: new Date().toISOString(),
+    history: [],
     vacations: {
       alex: vacation(),
       jamie: vacation(),

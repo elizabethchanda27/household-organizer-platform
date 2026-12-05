@@ -2,6 +2,7 @@ import { Back } from "../components/ui";
 import { Star } from "../components/illustrations";
 import { useHousehold } from "../store";
 import type { Integrations } from "../types";
+import { downloadCalendar } from "../calendar";
 import { cx } from "../utils";
 
 const apps: { key: keyof Integrations; name: string; mark: string }[] = [
@@ -12,7 +13,13 @@ const apps: { key: keyof Integrations; name: string; mark: string }[] = [
 ];
 
 export function IntegrationsPage() {
-  const { integrations, toggleIntegration } = useHousehold();
+  const household = useHousehold();
+  const { integrations, toggleIntegration, showToast } = household;
+
+  function download() {
+    const count = downloadCalendar(household);
+    showToast(`downloaded roominate.ics with ${count} event${count === 1 ? "" : "s"}`);
+  }
 
   return (
     <div className="integrations-page">
@@ -24,6 +31,12 @@ export function IntegrationsPage() {
         </div>
         <Star size={28} />
       </header>
+      <article className="card">
+        <h2 className="card-title">export to your calendar</h2>
+        <p>download your open chores (due at the end of this cycle) and your unpaid bills as a calendar file.</p>
+        <p className="quiet">google calendar: settings → import & export → import. apple calendar or outlook: open the file.</p>
+        <button type="button" className="btn btn-dark" onClick={download}>download calendar file (.ics)</button>
+      </article>
       <article className="card toggle-card">
         <div>
           <h2>add to calendar</h2>

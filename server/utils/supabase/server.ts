@@ -19,3 +19,23 @@ export function createSupabaseServerClient(req: IncomingMessage, res: ServerResp
     },
   );
 }
+
+// For the Vercel function: read cookies from a web Request, write them to the response headers.
+export function createSupabaseFetchClient(req: Request, resHeaders: Headers) {
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return parseCookieHeader(req.headers.get("cookie") ?? "").map(({ name, value }) => ({ name, value: value ?? "" }));
+        },
+        setAll(cookiesToSet) {
+          for (const { name, value, options } of cookiesToSet) {
+            resHeaders.append("Set-Cookie", serializeCookieHeader(name, value, options));
+          }
+        },
+      },
+    },
+  );
+}

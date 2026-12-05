@@ -151,6 +151,21 @@ export interface Slice {
   count?: number;
 }
 
+// One chore assignment, from this cycle or an earlier one.
+export interface HistoryEntry {
+  choreId: string;
+  choreName: string;
+  userId: string | null; // null = collaborative
+  category: string;
+  difficulty: number;
+  minutes: number;
+  score: number;
+  completed: boolean;
+  completedAt: string | null; // ISO timestamp
+  createdAt: string; // ISO timestamp
+  current: boolean; // true = this cycle
+}
+
 export interface TrackerPerson {
   pct: number;
   done: number;
@@ -289,6 +304,8 @@ export interface AppState {
   upNext: CheckItem[];
   resetEvery: ResetEvery;
   customDays: number;
+  lastReset: string; // ISO timestamp of when the current chore cycle started
+  history: HistoryEntry[];
   vacations: Record<string, Vacation>;
   integrations: Integrations;
   scheduleFinalized: boolean;

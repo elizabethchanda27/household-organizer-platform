@@ -14,7 +14,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
 import type { Subject } from "../models/auth";
-import { createSupabaseServerClient } from "../utils/supabase/server";
+import { createSupabaseFetchClient, createSupabaseServerClient } from "../utils/supabase/server";
 
 interface CreateContextOptions {
   subject: Subject | null;
@@ -28,6 +28,20 @@ const createInnerTRPCContext = ({ subject }: CreateContextOptions) => {
 
 export const createTRPCContext = async ({ req, res }: CreateHTTPContextOptions) => {
   const supabase = createSupabaseServerClient(req, res);
+  const { data: userData } = await supabase.auth.getClaims();
+  return createInnerTRPCContext({
+    subject: userData
+      ? {
+          id: userData.claims.sub,
+        }
+      : null,
+  });
+};
+
+// Same as above, for the Vercel deployment (api/trpc/[trpc].ts), which hands us
+// a standard web Request instead of Node's req/res.
+export const createFetchTRPCContext = async ({ req, resHeaders }: { req: Request; resHeaders: Headers }) => {
+  const supabase = createSupabaseFetchClient(req, resHeaders);
   const { data: userData } = await supabase.auth.getClaims();
   return createInnerTRPCContext({
     subject: userData

@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { DEMO_WEEK } from "../data";
 import { useHousehold } from "../store";
 import { Bunny, Disc, Heart, Polaroid, SkyPhoto, Star, Vinyl } from "../components/illustrations";
 import { IconCalendar, IconList, IconMore, IconPlane, IconShare, IconSwap } from "../components/icons";
 import { Check, Dots, PersonPill, Pill, ProgressMeter, RoommateCard } from "../components/ui";
-import { cx, fairnessScore, money, nextResetLabel } from "../utils";
+import { downloadCalendar } from "../calendar";
+import { cx, cycleLabel, fairnessScore, money, nextResetLabel, thisMonth } from "../utils";
 
 export function ChoresPage() {
   const household = useHousehold();
@@ -37,7 +37,7 @@ export function ChoresPage() {
   const away = roommates.find((roommate) => vacations[roommate.id]?.enabled);
   const awayTrip = away ? vacations[away.id] : undefined;
   const pending = swaps.find((swap) => swap.status === "pending");
-  const january = expenses.filter((expense) => expense.month === "2026-01");
+  const january = expenses.filter((expense) => expense.month === thisMonth());
   const total = january.reduce((sum, expense) => sum + expense.amount, 0);
   const yourScore = chores.filter((chore) => chore.assigneeId === currentUserId).reduce((sum, chore) => sum + chore.score, 0);
   const houseScore = chores.reduce((sum, chore) => sum + chore.score, 0);
@@ -52,9 +52,14 @@ export function ChoresPage() {
       return;
     }
     const open = chores.filter((chore) => chore.assigneeId === currentUserId && !chore.completed);
-    showToast(kind === "calendar"
-      ? `added ${open.length || "your"} open chore${open.length === 1 ? "" : "s"} to your calendar`
-      : `sent ${open.length || "your"} open chore${open.length === 1 ? "" : "s"} to your to-do list`);
+    if (kind === "calendar") {
+      const count = downloadCalendar(household);
+      showToast(`calendar file downloaded (${count} event${count === 1 ? "" : "s"}) — open it to add to your calendar`);
+      return;
+    }
+    const list = open.map((chore) => `- ${chore.name}`).join("\n");
+    void navigator.clipboard?.writeText(list).catch(() => undefined);
+    showToast(`copied ${open.length} open chore${open.length === 1 ? "" : "s"} — paste into your to-do app`);
   }
 
   async function shareSchedule() {
@@ -73,7 +78,7 @@ export function ChoresPage() {
         <div>
           <p className="kicker">our household *</p>
           <h1 className="display">chore<br />dashboard.</h1>
-          <p className="script">{DEMO_WEEK}</p>
+          <p className="script">{cycleLabel(household.lastReset, resetEvery, customDays)}</p>
         </div>
         <div className="hero-art compact">
           <Vinyl size={92} />
@@ -107,7 +112,7 @@ export function ChoresPage() {
             <option value="monthly">monthly</option>
             <option value="custom">custom</option>
           </select>
-          <p className="quiet">next reset: {nextResetLabel(resetEvery, customDays)}</p>
+          <p className="quiet">next reset: {nextResetLabel(household.lastReset, resetEvery, customDays)}</p>
         </article>
         <article className="card stat-card vacation-mini">
           <h2><IconPlane size={16} /> vacation mode</h2>

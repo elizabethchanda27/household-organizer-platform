@@ -16,6 +16,7 @@ import type {
   Chore,
   Expense,
   ExpenseStatus,
+  HistoryEntry,
   InventoryItem,
   Roommate,
   ScheduleVote,
@@ -24,6 +25,7 @@ import type {
 } from "../../../src/types";
 import { choreMeta, prettyDate } from "../../../src/utils";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
+import { rotateChores } from "./cycles";
 import { requireHouseholdId } from "./helpers";
 
 // The parts of the app's state that come from the database.
@@ -31,6 +33,7 @@ export type HouseData = Pick<
   AppState,
   | "theme" | "householdName" | "roommates" | "chores" | "expenses" | "inventory" | "swaps" | "agreedSwaps"
   | "votes" | "yourVote" | "comments" | "notes" | "resetEvery" | "customDays" | "vacations" | "scheduleFinalized" | "roles"
+  | "lastReset" | "history"
 > & { inviteCode: string };
 
 const COLORS = ["blue", "pink", "yellow", "green", "purple", "peach"];
@@ -54,6 +57,9 @@ const load = protectedProcedure.query(async ({ ctx }): Promise<HouseData> => {
   const meId = ctx.subject.id;
   const householdId = await requireHouseholdId(meId);
 
+  // If the chore cycle is over, rotate chores before reading anything.
+  await rotateChores(householdId, { force: false });
+
   const house = await db.query.householdsTable.findFirst({
     where: { id: householdId },
     with: {
@@ -75,7 +81,7 @@ const load = protectedProcedure.query(async ({ ctx }): Promise<HouseData> => {
     name: p.userName,
     points: 0,
     duties: p.duties,
-    color: (COLORS.includes(p.color) ? p.color : "blue") as Roommate["color"],
+    color: COLORS[index % COLORS.length] as Roommate["color"],
     accessory: (p.accessory || ACCESSORIES[index % ACCESSORIES.length]) as Roommate["accessory"],
     isYou: p.id === meId,
   }));
@@ -100,6 +106,23 @@ const load = protectedProcedure.query(async ({ ctx }): Promise<HouseData> => {
       onHome: c.onHome,
     };
   });
+
+  // Every assignment ever made (oldest first) is the history for the tracker and Wrapped.
+  const history: HistoryEntry[] = house.chores.flatMap((c) =>
+    c.assignments.map((a, index) => ({
+      choreId: String(c.id),
+      choreName: c.choreName,
+      userId: a.userId,
+      category: c.category,
+      difficulty: c.difficulty,
+      minutes: c.minutes,
+      score: c.score,
+      completed: Boolean(a.status),
+      completedAt: a.completedAt ? a.completedAt.toISOString() : null,
+      createdAt: a.createdAt.toISOString(),
+      current: index === c.assignments.length - 1,
+    })),
+  );
 
   // Points = score of every finished chore (collaborative chores are split evenly).
   roommates = roommates.map((r) => ({
@@ -217,6 +240,8 @@ const load = protectedProcedure.query(async ({ ctx }): Promise<HouseData> => {
     notes: house.notes.map((n) => ({ id: String(n.id), text: n.body })),
     resetEvery: house.resetEvery as HouseData["resetEvery"],
     customDays: house.customDays,
+    lastReset: house.lastResetAt.toISOString(),
+    history,
     vacations,
     scheduleFinalized: house.scheduleFinalized,
     roles,
@@ -229,7 +254,14 @@ const update = protectedProcedure.input(HouseholdPatch).mutation(async ({ ctx, i
   await db.update(householdsTable).set(input).where(eq(householdsTable.id, householdId));
 });
 
+// Start the next chore cycle right now (rotate chores, uncheck them, reopen voting).
+const startNewCycle = protectedProcedure.mutation(async ({ ctx }) => {
+  const householdId = await requireHouseholdId(ctx.subject.id);
+  await rotateChores(householdId, { force: true });
+});
+
 export const householdApiRouter = createTRPCRouter({
   load,
   update,
+  startNewCycle,
 });

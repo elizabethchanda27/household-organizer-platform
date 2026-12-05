@@ -59,6 +59,7 @@ export const NewSupply = z.object({
   level: z.number().int(),
 });
 export const SupplyRequested = z.object({ itemId: z.string(), requested: z.boolean() });
+export const SupplyIdentity = z.object({ itemId: z.string() });
 
 export const NewSwitch = z.object({
   toId: z.string(),

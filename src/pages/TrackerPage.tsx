@@ -1,4 +1,5 @@
-import { trackerByMonth } from "../data";
+import { useMemo } from "react";
+import { buildTracker } from "../stats";
 import { useHousehold } from "../store";
 import { Bars, Donut, Legend, Pie, RoommateCard } from "../components/ui";
 import type { TrackerPerson } from "../types";
@@ -15,8 +16,8 @@ const emptyPerson: TrackerPerson = {
 };
 
 export function TrackerPage() {
-  const { month, setMonth, trackerRoommate, setTrackerRoommate, roommates, chores } = useHousehold();
-  const pack = trackerByMonth[month];
+  const { month, setMonth, trackerRoommate, setTrackerRoommate, roommates, chores, history, swaps } = useHousehold();
+  const pack = useMemo(() => buildTracker(history, roommates, swaps, month), [history, roommates, swaps, month]);
   const denom = pack.completed + pack.inProgress + pack.missed;
   const householdPct = denom ? Math.round((pack.completed / denom) * 100) : 0;
   const selected = pack.people[trackerRoommate] ?? emptyPerson;

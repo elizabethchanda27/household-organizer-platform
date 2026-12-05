@@ -2,7 +2,7 @@ import { Bunny, Star } from "../components/illustrations";
 import { IconCard } from "../components/icons";
 import { useHousehold } from "../store";
 import type { Expense } from "../types";
-import { cx, money, prettyDate, splitAmount } from "../utils";
+import { cx, money, prettyDate, splitAmount, thisMonth } from "../utils";
 
 const icons: Record<Expense["icon"], string> = {
   rent: "⌂",
@@ -18,7 +18,8 @@ export function ExpensesPage() {
     expenses, roommates, expenseView, setExpenseView, expenseMobile, setExpenseMobile,
     toggleShare, settleRoommate, openModal, currentUserId,
   } = useHousehold();
-  const january = expenses.filter((expense) => expense.month === "2026-01");
+  const month = thisMonth();
+  const january = expenses.filter((expense) => expense.month === month);
   const visible = expenseView === "current"
     ? january
     : expenseView === "upcoming"
@@ -114,7 +115,14 @@ export function ExpensesPage() {
               const portion = portions[index] ?? 0;
               const paid = january.every((expense) => expense.sharesPaid[roommate.id]);
               return (
-                <button type="button" key={roommate.id} className="share-row" onClick={() => settleRoommate(roommate.id)}>
+                <button
+                  type="button"
+                  key={roommate.id}
+                  className="share-row"
+                  disabled={roommate.id !== currentUserId}
+                  title={roommate.id === currentUserId ? "mark all your shares this month" : "only they can mark their share"}
+                  onClick={() => settleRoommate(roommate.id)}
+                >
                   <i className={roommate.color} />
                   <span>{roommate.name}</span>
                   <span className="share-track"><span style={{ width: `${100 / roommates.length}%` }} className={roommate.color} /></span>
@@ -151,17 +159,18 @@ function statusTone(status: string) {
 
 function MonthCalendar() {
   const { expenses, updateExpense } = useHousehold();
-  const year = 2026;
-  const month = 0;
+  const [yearText, monthText] = thisMonth().split("-");
+  const year = Number(yearText);
+  const month = Number(monthText) - 1;
   const first = new Date(year, month, 1).getDay();
   const days = new Date(year, month + 1, 0).getDate();
-  const marks = expenses.filter((expense) => expense.due.startsWith("2026-01"));
+  const marks = expenses.filter((expense) => expense.due.startsWith(thisMonth()));
   const cells = [...Array.from({ length: first }, () => 0), ...Array.from({ length: days }, (_, index) => index + 1)];
 
   return (
     <div className="cal-layout">
       <article className="card">
-        <h2>january 2026</h2>
+        <h2>{new Date(year, month, 1).toLocaleString("en-US", { month: "long", year: "numeric" }).toLowerCase()}</h2>
         <div className="cal-week"><span>sun</span><span>mon</span><span>tue</span><span>wed</span><span>thu</span><span>fri</span><span>sat</span></div>
         <div className="cal-grid">
           {cells.map((day, index) => {

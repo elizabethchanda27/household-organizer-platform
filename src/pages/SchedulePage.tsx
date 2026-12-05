@@ -2,10 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bunny, PlaneDoodle, Star } from "../components/illustrations";
 import { Check, PersonPill, ProgressMeter, RoommateCard, ScrollBox } from "../components/ui";
-import { DEMO_WEEK } from "../data";
 import { useHousehold } from "../store";
 import type { Roommate, Vacation } from "../types";
-import { cx, money, nextResetLabel, prettyDate, splitAmount } from "../utils";
+import { addDays, cx, cycleLabel, cycleStart, money, nextResetDate, nextResetLabel, prettyDate, splitAmount, thisMonth, todayIso } from "../utils";
 
 export function SchedulePage() {
   const household = useHousehold();
@@ -15,8 +14,10 @@ export function SchedulePage() {
     roommates, chores, resetEvery, customDays, setReset, setCustomDays, vacations, setVacation,
     votes, yourVote, comments, addComment, finalizeSchedule, scheduleFinalized, agreedSwaps,
     inventory, requestRestock, undoRestock, expenses, openModal, toggleChore, assignChore,
+    lastReset, startNewCycle,
   } = household;
-  const january = expenses.filter((expense) => expense.month === "2026-01");
+  const week = cycleLabel(lastReset, resetEvery, customDays);
+  const january = expenses.filter((expense) => expense.month === thisMonth());
   const monthTotal = january.reduce((sum, expense) => sum + expense.amount, 0);
   const approved = votes.filter((vote) => vote.choice === "approve").length;
 
@@ -33,7 +34,7 @@ export function SchedulePage() {
       </header>
 
       <div className="sched-grid">
-        <ScheduleCalendar vacations={vacations} roommates={roommates} />
+        <ScheduleCalendar vacations={vacations} roommates={roommates} cycleStart={cycleStart(lastReset)} cycleEnd={addDays(nextResetDate(lastReset, resetEvery, customDays), -1)} />
         <article className="card">
           <h2><span>01</span> roommates</h2>
           <ScrollBox className="sched-mates-scroll">
@@ -66,7 +67,17 @@ export function SchedulePage() {
               <input type="number" min={1} max={90} value={customDays} onChange={(event) => setCustomDays(Number(event.target.value) || 1)} />
             </label>
           ) : null}
-          <p className="quiet">next reset: {nextResetLabel(resetEvery, customDays)}</p>
+          <p className="quiet">current cycle: {week}</p>
+          <p className="quiet">next reset: {nextResetLabel(lastReset, resetEvery, customDays)} — chores rotate to the next roommate (skipping anyone on vacation).</p>
+          <button
+            type="button"
+            className="btn tiny"
+            onClick={() => {
+              if (window.confirm("start a new cycle now? everyone's chores rotate and get unchecked.")) startNewCycle();
+            }}
+          >
+            start new cycle now
+          </button>
         </article>
 
         <article className="card">
@@ -99,7 +110,7 @@ export function SchedulePage() {
               {editingSchedule ? "done" : "edit"}
             </button>
           </div>
-          <p className="quiet">{DEMO_WEEK}</p>
+          <p className="quiet">{week}</p>
           <div className="sched-chores">
             {chores.map((chore) => (
               <div key={chore.id} className="sched-chore">
@@ -130,7 +141,7 @@ export function SchedulePage() {
 
         <article className="card" id="vote">
           <h2><span>04</span> roommate vote</h2>
-          <p className="quiet">proposed schedule · {DEMO_WEEK}</p>
+          <p className="quiet">proposed schedule · {week}</p>
           <ul className="vote-people">
             {votes.map((vote) => {
               const roommate = roommates.find((item) => item.id === vote.roommateId);
@@ -268,9 +279,17 @@ export function SchedulePage() {
   );
 }
 
-function ScheduleCalendar({ vacations, roommates }: { vacations: Record<string, Vacation>; roommates: Roommate[] }) {
-  const [cursor, setCursor] = useState(() => new Date(2026, 0, 20));
-  const [fields, setFields] = useState({ day: "20", month: "1", year: "2026" });
+function ScheduleCalendar({ vacations, roommates, cycleStart, cycleEnd }: {
+  vacations: Record<string, Vacation>;
+  roommates: Roommate[];
+  cycleStart: string;
+  cycleEnd: string;
+}) {
+  const [cursor, setCursor] = useState(() => new Date(`${todayIso()}T00:00:00`));
+  const [fields, setFields] = useState(() => {
+    const [y, m, d] = todayIso().split("-");
+    return { day: String(Number(d)), month: String(Number(m)), year: y! };
+  });
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const selected = cursor.getDate();
@@ -358,7 +377,7 @@ function ScheduleCalendar({ vacations, roommates }: { vacations: Record<string, 
           <button
             key={day}
             type="button"
-            className={cx("cal-day", day === selected && "on", year === 2026 && month === 0 && day >= 20 && day <= 26 && "week", away.has(day) && "away")}
+            className={cx("cal-day", day === selected && "on", inCycle(year, month, day, cycleStart, cycleEnd) && "week", away.has(day) && "away")}
             aria-pressed={day === selected}
             onClick={() => show(new Date(year, month, day))}
           >
@@ -368,7 +387,7 @@ function ScheduleCalendar({ vacations, roommates }: { vacations: Record<string, 
         ))}
       </div>
       <p className="cal-key">
-        <i className="week" /> this week
+        <i className="week" /> this cycle
         {away.size > 0 ? <><i className="away" /> away</> : null}
       </p>
     </article>
@@ -390,4 +409,10 @@ function awayDays(vacations: Record<string, Vacation>, roommates: Roommate[], ye
     for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) marks.add(date.getDate());
   });
   return marks;
+}
+
+function inCycle(year: number, month: number, day: number, start: string, end: string) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const iso = `${year}-${pad(month + 1)}-${pad(day)}`;
+  return start <= iso && iso <= end;
 }

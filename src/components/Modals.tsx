@@ -4,6 +4,7 @@ import { useHousehold } from "../store";
 import type { Chore, Expense, StockStatus } from "../types";
 import { ThemeSwitch } from "./Layout";
 import { Field, Modal } from "./ui";
+import { todayIso } from "../utils";
 
 export function Modals() {
   const household = useHousehold();
@@ -144,7 +145,7 @@ function ExpenseForm() {
   const { addExpense } = useHousehold();
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("20");
-  const [due, setDue] = useState("2026-01-25");
+  const [due, setDue] = useState(todayIso);
   const [icon, setIcon] = useState<Expense["icon"]>("other");
   const [error, setError] = useState("");
 

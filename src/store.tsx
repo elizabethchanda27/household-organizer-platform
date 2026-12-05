@@ -4,7 +4,7 @@ import { createSeed, STORAGE_KEY } from "./data";
 import { createSupabaseComponentClient } from "./utils/supabase/component";
 import { api } from "./utils/trpc/api";
 import type { RouterOutputs } from "./utils/trpc/api";
-import { uid } from "./utils";
+import { thisMonth, uid } from "./utils";
 import { mirrorSchema } from "./schema";
 import type {
   AppState,
@@ -53,6 +53,7 @@ interface HouseholdStore extends AppState {
   setVoteComment: (text: string) => void;
   submitVote: (choice: "approve" | "changes", comment: string) => void;
   finalizeSchedule: () => void;
+  startNewCycle: () => void;
   toggleIntegration: (key: keyof Integrations) => void;
   addExpense: (input: { name: string; amount: number; due: string; icon: Expense["icon"] }) => void;
   updateExpense: (id: string, patch: { due?: string; status?: Expense["status"] }) => void;
@@ -63,6 +64,7 @@ interface HouseholdStore extends AppState {
   addItem: (input: { name: string; stockLabel: string; status: AppState["inventory"][number]["status"] }) => void;
   requestRestock: (itemId: string) => void;
   undoRestock: (itemId: string) => void;
+  markRestocked: (itemId: string) => void;
   setInventoryFilter: (filter: AppState["inventoryFilter"]) => void;
   createSwap: (input: {
     fromId: string;
@@ -439,6 +441,10 @@ export function HouseholdProvider({ userId, initial, children }: ProviderProps) 
       flash((current) => ({ ...current, scheduleFinalized: true }), "schedule sent to your roommates");
       save(client.household.update.mutate({ scheduleFinalized: true }));
     },
+    startNewCycle() {
+      flash((current) => current, "new cycle started — chores rotated");
+      save(client.household.startNewCycle.mutate(), true);
+    },
     toggleIntegration(key) {
       flash((current) => ({
         ...current,
@@ -480,16 +486,17 @@ export function HouseholdProvider({ userId, initial, children }: ProviderProps) 
       }));
     },
     settleRoommate(roommateId) {
-      const january = state.expenses.filter((expense) => expense.month === "2026-01");
+      const month = thisMonth();
+      const january = state.expenses.filter((expense) => expense.month === month);
       const allPaidNow = january.every((expense) => expense.sharesPaid[roommateId]);
       save(client.expenses.setShares.mutate({ shares: january.map((expense) => ({ expenseId: expense.id, profileId: roommateId, paid: !allPaidNow })) }));
       setState((current) => {
-        const january = current.expenses.filter((expense) => expense.month === "2026-01");
+        const january = current.expenses.filter((expense) => expense.month === month);
         const allPaid = january.every((expense) => expense.sharesPaid[roommateId]);
         return {
           ...current,
           expenses: current.expenses.map((expense) => {
-            if (expense.month !== "2026-01") return expense;
+            if (expense.month !== month) return expense;
             const sharesPaid = { ...expense.sharesPaid, [roommateId]: !allPaid };
             return withStatus({ ...expense, sharesPaid }, current.roommates);
           }),
@@ -523,6 +530,19 @@ export function HouseholdProvider({ userId, initial, children }: ProviderProps) 
         ...current,
         inventory: current.inventory.map((item) => (item.id === itemId ? { ...item, requested: false } : item)),
       }), `restock request removed for ${name}`);
+    },
+    markRestocked(itemId) {
+      const name = state.inventory.find((item) => item.id === itemId)?.name ?? "that item";
+      save(client.supplies.markRestocked.mutate({ itemId }), true);
+      flash((current) => ({
+        ...current,
+        modal: null,
+        inventory: current.inventory.map((item) => (
+          item.id === itemId
+            ? { ...item, status: "ok", level: 100, requested: false, lastRestocked: "today", restockedBy: currentUser.name }
+            : item
+        )),
+      }), `${name} restocked — thank you!`);
     },
     setInventoryFilter(inventoryFilter) {
       setState((current) => ({ ...current, inventoryFilter }));

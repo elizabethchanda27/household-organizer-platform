@@ -26,6 +26,8 @@ export const householdsTable = pgTable("households", {
   resetEvery: text("reset_every").notNull().default("weekly"),
   customDays: integer("custom_days").notNull().default(7),
   scheduleFinalized: boolean("schedule_finalized").notNull().default(false),
+  // When the current chore cycle started (used for automatic resets).
+  lastResetAt: timestamp("last_reset_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -60,6 +62,9 @@ export const assignmentsTable = pgTable("assignments", {
   choreId: integer("chore_id").references(() => choresTable.id, { onDelete: "cascade" }),
   cycleId: integer("cycle_id"),
   status: boolean("status").default(false), 
+  // Each reset adds new rows instead of overwriting, so older rows are the chore history.
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
 });
 
 export const expensesTable = pgTable("expenses", {

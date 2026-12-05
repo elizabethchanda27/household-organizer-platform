@@ -1,14 +1,18 @@
-import { wrappedPoster } from "../data";
+import { useMemo } from "react";
+import { buildWrapped } from "../stats";
 import { useHousehold } from "../store";
 import { Bunny, Disc, Heart, Star, Vinyl } from "../components/illustrations";
 import { Legend, Pie, RoommateCard } from "../components/ui";
-import { money } from "../utils";
+import { money, thisMonth } from "../utils";
 
 export function WrappedPage() {
-  const { householdName, roommates, expenses, inventory, chores } = useHousehold();
-  const poster = wrappedPoster;
+  const { householdName, roommates, expenses, inventory, chores, history, swaps, agreedSwaps } = useHousehold();
+  const poster = useMemo(
+    () => buildWrapped(history, roommates, swaps, agreedSwaps, inventory),
+    [history, roommates, swaps, agreedSwaps, inventory],
+  );
   const doneThisWeek = chores.filter((chore) => chore.completed).length;
-  const january = expenses.filter((expense) => expense.month === "2026-01");
+  const january = expenses.filter((expense) => expense.month === thisMonth());
   const total = january.reduce((sum, expense) => sum + expense.amount, 0);
 
   return (
@@ -106,7 +110,7 @@ export function WrappedPage() {
         <div className="wrap-bot">
           <article className="card">
             <h2>expense contributions</h2>
-            <p className="quiet">shared expenses · jan 2026</p>
+            <p className="quiet">shared expenses · {poster.monthLabel}</p>
             {january.map((expense) => (
               <p key={expense.id} className="bill-line"><span>{expense.name}</span><b>{money(expense.amount)}</b></p>
             ))}
@@ -173,7 +177,7 @@ export function WrappedPage() {
         </div>
         <div className="m-awards">
           {poster.mobileAwards.map((award) => (
-            <article key={award.id} className="card">
+            <article key={award.kicker} className="card">
               <p>{award.kicker}</p>
               <h2>{award.id}</h2>
               <small>{award.detail}</small>

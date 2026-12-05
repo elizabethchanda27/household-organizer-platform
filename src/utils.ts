@@ -17,15 +17,58 @@ export function prettyDate(iso: string) {
   return `${MONTHS[month - 1] ?? ""} ${day}`;
 }
 
+// Today's date as YYYY-MM-DD (local time, not UTC).
+export function todayIso() {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+// The current month as YYYY-MM, e.g. "2026-12".
+export function thisMonth() {
+  return todayIso().slice(0, 7);
+}
+
 export function prettyRange(from: string, to: string) {
   return `${prettyDate(from)} – ${prettyDate(to)}`;
 }
 
-export function nextResetLabel(every: ResetEvery, customDays: number) {
-  if (every === "weekly") return "jan 27, 2026";
-  if (every === "biweekly") return "feb 3, 2026";
-  if (every === "monthly") return "feb 20, 2026";
-  return `in ${customDays} days`;
+export function cycleLength(every: ResetEvery, customDays: number) {
+  if (every === "weekly") return 7;
+  if (every === "biweekly") return 14;
+  if (every === "monthly") return 30;
+  return Math.max(1, customDays);
+}
+
+// Add days to a YYYY-MM-DD date.
+export function addDays(iso: string, days: number) {
+  const date = new Date(`${iso}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// The local day (YYYY-MM-DD) the current cycle started.
+export function cycleStart(lastReset: string) {
+  const d = new Date(lastReset);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// The date the next chore cycle starts, e.g. "2026-12-11".
+export function nextResetDate(lastReset: string, every: ResetEvery, customDays: number) {
+  return addDays(cycleStart(lastReset), cycleLength(every, customDays));
+}
+
+// "dec 11, 2026"
+export function nextResetLabel(lastReset: string, every: ResetEvery, customDays: number) {
+  const next = nextResetDate(lastReset, every, customDays);
+  return `${prettyDate(next)}, ${next.slice(0, 4)}`;
+}
+
+// "dec 4 – dec 10": the days of the current chore cycle.
+export function cycleLabel(lastReset: string, every: ResetEvery, customDays: number) {
+  return prettyRange(cycleStart(lastReset), addDays(nextResetDate(lastReset, every, customDays), -1));
 }
 
 export function splitAmount(amount: number, count: number) {

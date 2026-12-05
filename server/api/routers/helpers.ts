@@ -19,6 +19,12 @@ export async function requireChore(choreId: string, householdId: number) {
   return chore;
 }
 
+// The newest assignment row of a chore (older rows are history from past cycles).
+export async function latestAssignment(choreId: number) {
+  const rows = await db.query.assignmentsTable.findMany({ where: { choreId }, orderBy: { id: "desc" }, limit: 1 });
+  return rows[0] ?? null;
+}
+
 // A short random invite code.
 export function newInviteCode() {
   return Math.random().toString(36).slice(2, 8);

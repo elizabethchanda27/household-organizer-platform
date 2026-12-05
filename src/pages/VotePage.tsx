@@ -1,17 +1,14 @@
 import { useState } from "react";
 import { Back, PersonPill } from "../components/ui";
-import { DEMO_WEEK } from "../data";
 import { useHousehold } from "../store";
 import { Bunny, Disc, Star } from "../components/illustrations";
-import { cx } from "../utils";
-
-const BALLOT = ["dishes", "trash", "bathroom", "vacuum"];
+import { cx, cycleLabel } from "../utils";
 
 export function VotePage() {
-  const { chores, yourVote, voteComment, setVoteComment, submitVote, scheduleFinalized } = useHousehold();
+  const { chores, lastReset, resetEvery, customDays, yourVote, voteComment, setVoteComment, submitVote, scheduleFinalized } = useHousehold();
   const [choice, setChoice] = useState<"approve" | "changes" | null>(yourVote);
   const [error, setError] = useState("");
-  const rows = BALLOT.map((id) => chores.find((chore) => chore.id === id)).filter((chore) => chore != null);
+  const rows = chores;
 
   function send(next: "approve" | "changes") {
     if (next === "changes" && !voteComment.trim()) {
@@ -29,7 +26,7 @@ export function VotePage() {
       <header className="page-head">
         <div>
           <h1 className="display small">vote on schedule.</h1>
-          <p className="script">review the proposed chore schedule for {DEMO_WEEK}.</p>
+          <p className="script">review the proposed chore schedule for {cycleLabel(lastReset, resetEvery, customDays)}.</p>
         </div>
         {scheduleFinalized ? <span className="tape-label">pending vote</span> : null}
       </header>
