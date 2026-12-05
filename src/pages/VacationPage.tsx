@@ -1,5 +1,6 @@
-import { Back } from "../components/ui";
-import { Bunny, PlaneDoodle, Star, TicketStub } from "../components/illustrations";
+import { Back, ProfileFace } from "../components/ui";
+import { Decor } from "../components/Decor";
+import { PlaneDoodle, Star, TicketStub } from "../components/illustrations";
 import { useHousehold } from "../store";
 import type { VacationPreference } from "../types";
 import { cx, prettyRange } from "../utils";
@@ -39,7 +40,7 @@ export function VacationPage() {
 
       <article className="card vac-card">
         <div className="vac-top">
-          <Bunny size={72} accessory={currentUser.accessory} />
+          <ProfileFace size={72} value={currentUser.accessory} />
           <div>
             <h2>vacation mode</h2>
             <p className="quiet">{trip.enabled ? "on" : "off"} · {currentUser.name}</p>
@@ -64,7 +65,7 @@ export function VacationPage() {
             <input type="date" value={trip.to} onChange={(event) => setVacation(currentUserId, { to: event.target.value })} />
           </label>
         </div>
-        <p className="only-desktop quiet">away dates {prettyRange(trip.from, trip.to)}</p>
+        <p className="quiet">away dates {prettyRange(trip.from, trip.to)}</p>
         <label className="field">
           <span>note (optional)</span>
           <input value={trip.note} placeholder="away for a conference!" onChange={(event) => setVacation(currentUserId, { note: event.target.value })} />
@@ -100,7 +101,9 @@ export function VacationPage() {
         <button type="button" className="btn btn-dark" onClick={() => void saveVacation()}>
           save changes
         </button>
-        <Star className="float-star" size={20} fill="#ffe08a" />
+        <Decor id="vacation-star" className="star-slot">
+          <Star className="float-star" size={20} fill="#ffe08a" />
+        </Decor>
         <TicketStub className="ticket" />
       </article>
     </div>

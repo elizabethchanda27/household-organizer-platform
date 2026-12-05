@@ -62,6 +62,15 @@ function along(start: Dot, end: Dot, count: number): Dot[] {
   });
 }
 
+function starDots(): Dot[] {
+  const verts = Array.from({ length: 10 }, (_, index) => {
+    const turn = -Math.PI / 2 + (index / 10) * Math.PI * 2;
+    const radius = index % 2 === 0 ? 42 : 17;
+    return { x: 50 + Math.cos(turn) * radius, y: 50 + Math.sin(turn) * radius };
+  });
+  return verts.flatMap((start, index) => along(start, verts[(index + 1) % verts.length]!, 4));
+}
+
 function cornerCircleDots(toward: 1 | -1 = 1): Dot[] {
   const rings = [
     { radius: 48, count: 22, ox: 0, oy: 0 },
@@ -316,6 +325,7 @@ export function LoadingPage({ onDone }: { onDone: () => void }) {
     <main className="login-stage">
       <DottedShape className="dots-half-circle" color="#e23b45" dots={cornerCircleDots()} viewBox="0 0 130 130" phase={0} radius={2.2} />
       <DottedShape className="dots-corner-blue" color="#3b7fd4" dots={cornerCircleDots(-1)} viewBox="0 0 130 130" phase={0.7} radius={2.2} />
+      <DottedShape className="dots-star" color="#e56b9a" dots={starDots()} phase={0.9} radius={2.4} />
       <DottedShape className="dots-extra dots-cloud-a" color="#e2b423" dots={cloudDots()} viewBox="0 0 146 74" phase={0.3} radius={2.3} />
       <DottedShape className="dots-extra dots-cloud-b" color="#3c9a62" dots={cloudDots()} viewBox="0 0 146 74" phase={1.1} radius={2.3} />
       <DottedShape className="dots-extra dots-cloud-c" color="#3b7fd4" dots={cloudDots()} viewBox="0 0 146 74" phase={1.5} radius={2.3} />

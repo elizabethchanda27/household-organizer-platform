@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Back, PersonPill } from "../components/ui";
 import { useHousehold } from "../store";
+import { Decor } from "../components/Decor";
 import { Bunny, Disc, Star } from "../components/illustrations";
 import { cx, cycleLabel } from "../utils";
 
@@ -43,7 +44,9 @@ export function VotePage() {
               </li>
             ))}
           </ul>
-          <Star className="float-star" size={22} fill="#ffe08a" />
+          <Decor id="vote-star" className="star-slot">
+            <Star className="float-star" size={22} fill="#ffe08a" />
+          </Decor>
         </article>
 
         <article className="card">
@@ -76,7 +79,9 @@ export function VotePage() {
           {yourVote ? <p className="quiet">you voted: {yourVote === "approve" ? "looks good" : "needs changes"}. you can send an update.</p> : null}
           <button type="button" className="btn btn-dark" disabled={!choice} onClick={() => choice && send(choice)}>submit vote</button>
         </article>
-        <Bunny className="vote-bunny only-desktop" size={70} accessory="headphones" />
+        <Decor id="vote-bunny" className="vote-bunny-slot only-desktop">
+          <Bunny className="vote-bunny" size={70} accessory="headphones" />
+        </Decor>
       </div>
     </div>
   );

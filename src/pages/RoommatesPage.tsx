@@ -45,6 +45,10 @@ export function RoommatesPage() {
           <span>group name</span>
           <input value={householdName} onChange={(event) => setHouseholdName(event.target.value)} aria-label="Group name" />
         </label>
+        <button type="button" className="set-row" onClick={() => openModal({ type: "icon" })}>
+          <span>your profile icon</span>
+          <b>change →</b>
+        </button>
         <button type="button" className="set-row" onClick={() => openModal({ type: "roles" })}>
           <span>member roles</span>
           <b>manage permissions →</b>

@@ -38,6 +38,8 @@ export const profilesTable = pgTable("profiles", {
   householdId: integer("household_id").references(() => householdsTable.id, { onDelete: "set null" }),
   role: text("role").notNull().default("member"), 
   accessory: text("accessory").notNull().default("none"),
+  // JSON board for this person's desktop stickers: cabinet, placed, and hidden decorations.
+  stickers: text("stickers").notNull().default(""),
   duties: text("duties").notNull().default(""),
 });
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AuthCard } from "../auth/AuthCard";
+import { AuthStage } from "../auth/AuthStage";
 import { Field } from "../components/ui";
 import { createSupabaseComponentClient } from "../utils/supabase/component";
 import { api } from "../utils/trpc/api";
@@ -38,7 +38,8 @@ export function SignUpPage() {
   };
 
   return (
-    <AuthCard>
+    <AuthStage>
+      <article className="card login-square">
       <h1 className="display small">roominate</h1>
       <p className="script">make an account for your house.</p>
       <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void signUp(); }}>
@@ -50,7 +51,8 @@ export function SignUpPage() {
         </Field>
         <button className="btn btn-dark" type="submit">sign up</button>
       </form>
-      <Link className="btn btn-ghost" to="/login">have an account? log in</Link>
-    </AuthCard>
+      <Link className="btn btn-login" to="/login">have an account? log in</Link>
+      </article>
+    </AuthStage>
   );
 }

@@ -4,8 +4,12 @@ import { downloadCalendar, openAppleCalendar, openGoogleCalendar, openOutlookCal
 import { useHousehold } from "../store";
 import type { Chore, Expense, StockStatus } from "../types";
 import { ThemeSwitch } from "./Layout";
+import { profileIcons } from "../profileIcons";
+import { STICKER_LIMIT } from "../stickerCatalog";
+import { cabinetStickers, stickerLabel } from "../stickers";
+import { Bunny } from "./illustrations";
 import { Field, Modal } from "./ui";
-import { todayIso } from "../utils";
+import { cx, todayIso } from "../utils";
 
 export function Modals() {
   const household = useHousehold();
@@ -22,6 +26,8 @@ export function Modals() {
     plus: "add something",
     settings: "settings",
     calendar: "sync to a calendar",
+    icon: "choose a profile icon",
+    stickers: "sticker cabinet",
   }[modal.type];
 
   return (
@@ -35,6 +41,8 @@ export function Modals() {
       {modal.type === "plus" ? <PlusSheet /> : null}
       {modal.type === "settings" ? <SettingsSheet /> : null}
       {modal.type === "calendar" ? <CalendarSyncSheet /> : null}
+      {modal.type === "icon" ? <IconForm /> : null}
+      {modal.type === "stickers" ? <StickerForm /> : null}
     </Modal>
   );
 }
@@ -306,8 +314,71 @@ function PlusSheet() {
       <button type="button" className="btn btn-blue" onClick={() => go("chore")}>add chore</button>
       <button type="button" className="btn btn-pink" onClick={() => go("invite")}>invite roommate</button>
       <button type="button" className="btn btn-yellow" onClick={() => go("expense")}>add expense</button>
-      <button type="button" className="btn" onClick={() => go("item")}>add supply</button>
-      <button type="button" className="btn" onClick={() => { closeModal(); navigate("/swap"); }}>request a chore switch</button>
+      <button type="button" className="btn btn-green" onClick={() => go("item")}>add supply</button>
+      <button type="button" className="btn btn-purple" onClick={() => { closeModal(); navigate("/swap"); }}>request a chore switch</button>
+    </div>
+  );
+}
+
+function IconForm() {
+  const { roommates, currentUserId, setProfileIcon } = useHousehold();
+  const current = roommates.find((roommate) => roommate.id === currentUserId)?.accessory ?? "none";
+  return (
+    <div className="stack-form">
+      <p className="quiet">the bunny is the default. everyone in the house sees the one you pick.</p>
+      <div className="icon-picker">
+        <button type="button" className={cx(current === "none" && "on")} onClick={() => setProfileIcon("none")} aria-label="default bunny">
+          <Bunny size={56} />
+        </button>
+        {profileIcons.map((icon) => (
+          <button
+            key={icon.id}
+            type="button"
+            className={cx(current === icon.id && "on")}
+            onClick={() => setProfileIcon(icon.id)}
+            aria-label={icon.id.replace(/-/g, " ")}
+          >
+            <img src={icon.url} alt="" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StickerForm() {
+  const { stickers, setStickers, showToast } = useHousehold();
+  const chosen = new Set(stickers);
+
+  function toggle(id: string) {
+    if (chosen.has(id)) {
+      setStickers(stickers.filter((sticker) => sticker !== id));
+      return;
+    }
+    if (stickers.length >= STICKER_LIMIT) {
+      showToast(`the cabinet fits ${STICKER_LIMIT} stickers`);
+      return;
+    }
+    setStickers([...stickers, id]);
+  }
+
+  return (
+    <div className="stack-form">
+      <p className="quiet">pick the ones you want in the sidebar. they stay on every page, just for you.</p>
+      <div className="icon-picker">
+        {cabinetStickers.map((sticker) => (
+          <button
+            key={sticker.id}
+            type="button"
+            className={cx(chosen.has(sticker.id) && "on")}
+            onClick={() => toggle(sticker.id)}
+            aria-label={stickerLabel(sticker.id)}
+            aria-pressed={chosen.has(sticker.id)}
+          >
+            <img src={sticker.url} alt="" />
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
