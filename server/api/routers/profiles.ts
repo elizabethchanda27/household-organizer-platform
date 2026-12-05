@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
-import { boardText, decorIds } from "../../../src/stickerCatalog";
+import { boardText, decorIds, safeId } from "../../../src/stickerCatalog";
 import { db } from "../../db/index";
 import { householdsTable, profilesTable } from "../../db/schema";
 import { IconInput, NewUser, RoleInput, StickersInput, ThemeInput } from "../../models/inputs";
@@ -84,25 +84,14 @@ const setIcon = protectedProcedure.input(IconInput).mutation(async ({ ctx, input
   await db.update(profilesTable).set({ accessory: icon }).where(eq(profilesTable.id, ctx.subject.id));
 });
 
-const imagesDir = assetDir();
-
-// Pictures that live directly in images/. The icons folder is a subfolder, so it stays out.
-function offeredStickers(): Set<string> {
-  return new Set(
-    readdirSync(imagesDir)
-      .filter((file) => file.endsWith(".png"))
-      .map((file) => file.slice(0, -".png".length)),
-  );
-}
-
 const allowedDecor = new Set<string>(decorIds);
 
 // Save the signed-in user's cabinet, placed stickers, and hidden decorations.
+// The picture files are not inside the Vercel function, so a name check is enough.
 const setStickers = protectedProcedure.input(StickersInput).mutation(async ({ ctx, input }) => {
-  const offered = offeredStickers();
-  const known = (id: string) => !id.includes("..") && !/[\\/]/.test(id) && offered.has(id) && existsSync(join(imagesDir, `${id}.png`));
   const chosen = [...new Set(input.stickers.map((id) => id.trim()))];
-  if (chosen.some((id) => !known(id)) || input.placed.some((sticker) => !known(sticker.id) || !sticker.page.startsWith("/"))) {
+  const placedOk = input.placed.every((sticker) => safeId(sticker.id.trim()) && sticker.page.startsWith("/"));
+  if (chosen.some((id) => !safeId(id)) || !placedOk) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "unknown sticker" });
   }
   if (input.hidden.some((id) => !allowedDecor.has(id))) {

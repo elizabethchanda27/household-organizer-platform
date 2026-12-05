@@ -46,7 +46,7 @@ export interface StickerBoard {
 
 const decorSet = new Set<string>(decorIds);
 
-function safeId(id: string): boolean {
+export function safeId(id: string): boolean {
   return Boolean(id) && id.length <= 80 && !id.includes("..") && !/[\\/]/.test(id);
 }
 
