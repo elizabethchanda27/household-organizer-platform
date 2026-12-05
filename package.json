@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "concurrently -n web,api -c blue,green \"vite\" \"tsx watch server/index.ts\"",
     "server": "tsx watch server/index.ts",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run build:api",
+    "build:api": "esbuild server/vercel.ts --bundle --platform=node --format=esm --packages=external --outfile=server/build/handler.js",
     "lint": "oxlint",
     "preview": "vite preview"
+    
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -35,6 +37,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^10.1.0",
     "drizzle-kit": "^1.0.0-rc.6",
+    "esbuild": "^0.28.2",
     "oxlint": "^1.94.0",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2",
