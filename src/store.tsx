@@ -6,6 +6,7 @@ import { api } from "./utils/trpc/api";
 import type { RouterOutputs } from "./utils/trpc/api";
 import { isAwayNow, thisMonth, uid } from "./utils";
 import { mirrorSchema } from "./schema";
+import { clampStickerSize, packStickers, PLACED_LIMIT } from "./stickerCatalog";
 import type {
   AppState,
   Chore,
@@ -43,6 +44,14 @@ interface HouseholdStore extends AppState {
   setChoreSort: (sort: AppState["choreSort"]) => void;
   addRoommate: (input: { name: string; duties: string; color: Roommate["color"] }) => void;
   setRole: (id: string, role: "admin" | "member") => void;
+  setProfileIcon: (icon: string) => void;
+  setStickers: (stickers: string[]) => void;
+  placeSticker: (id: string, page: string, x: number, y: number, s?: number) => void;
+  movePlaced: (n: number, x: number, y: number) => void;
+  resizePlaced: (n: number, s: number) => void;
+  removePlaced: (n: number) => void;
+  hideDecor: (id: string) => void;
+  restoreDecor: () => void;
   setReset: (every: AppState["resetEvery"]) => void;
   setCustomDays: (days: number) => void;
   setVacation: (id: string, partial: Partial<Vacation>) => void;
@@ -374,6 +383,55 @@ export function HouseholdProvider({ userId, initial, children }: ProviderProps) 
     setRole(id, role) {
       setState((current) => ({ ...current, roles: { ...current.roles, [id]: role } }));
       save(client.profiles.setRole.mutate({ profileId: id, role }));
+    },
+    setProfileIcon(icon) {
+      save(client.profiles.setIcon.mutate({ icon }));
+      flash((current) => ({
+        ...current,
+        modal: null,
+        roommates: current.roommates.map((roommate) =>
+          roommate.id === CURRENT_USER_ID ? { ...roommate, accessory: icon } : roommate,
+        ),
+      }), icon === "none" ? "back to the default bunny" : "profile icon saved");
+    },
+    setStickers(stickers) {
+      const next = packStickers(stickers);
+      setState((current) => withSchema(current, { ...current, stickers: next }));
+      save(client.profiles.setStickers.mutate({ stickers: next, placed: state.placed, hidden: state.hiddenDecor }));
+    },
+    placeSticker(id, page, x, y, s = 72) {
+      if (state.placed.length >= PLACED_LIMIT) {
+        flash((current) => current, `the pages can hold ${PLACED_LIMIT} stickers`);
+        return;
+      }
+      const placed = [...state.placed, { n: Date.now(), id, page, x, y, s: clampStickerSize(s) }];
+      setState((current) => withSchema(current, { ...current, placed }));
+      save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed, hidden: state.hiddenDecor }));
+    },
+    movePlaced(n, x, y) {
+      const placed = state.placed.map((sticker) => (sticker.n === n ? { ...sticker, x, y } : sticker));
+      setState((current) => withSchema(current, { ...current, placed }));
+      save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed, hidden: state.hiddenDecor }));
+    },
+    resizePlaced(n, s) {
+      const placed = state.placed.map((sticker) => (sticker.n === n ? { ...sticker, s: clampStickerSize(s) } : sticker));
+      setState((current) => withSchema(current, { ...current, placed }));
+      save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed, hidden: state.hiddenDecor }));
+    },
+    removePlaced(n) {
+      const placed = state.placed.filter((sticker) => sticker.n !== n);
+      setState((current) => withSchema(current, { ...current, placed }));
+      save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed, hidden: state.hiddenDecor }));
+    },
+    hideDecor(id) {
+      const hiddenDecor = state.hiddenDecor.includes(id) ? state.hiddenDecor : [...state.hiddenDecor, id];
+      setState((current) => withSchema(current, { ...current, hiddenDecor }));
+      save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed: state.placed, hidden: hiddenDecor }));
+    },
+    restoreDecor() {
+      setState((current) => withSchema(current, { ...current, placed: [], hiddenDecor: [] }));
+      save(client.profiles.setStickers.mutate({ stickers: state.stickers, placed: [], hidden: [] }));
+      flash((current) => current, "layout restored");
     },
     setReset(resetEvery) {
       flash((current) => ({ ...current, resetEvery }), "reset schedule updated");

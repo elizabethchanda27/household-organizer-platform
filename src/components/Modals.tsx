@@ -1,10 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { downloadCalendar, openAppleCalendar, openGoogleCalendar, openOutlookCalendar } from "../calendar";
 import { useHousehold } from "../store";
 import type { Chore, Expense, StockStatus } from "../types";
 import { ThemeSwitch } from "./Layout";
+import { profileIcons } from "../profileIcons";
+import { STICKER_LIMIT } from "../stickerCatalog";
+import { cabinetStickers, stickerLabel } from "../stickers";
+import { Bunny } from "./illustrations";
 import { Field, Modal } from "./ui";
-import { todayIso } from "../utils";
+import { cx, todayIso } from "../utils";
 
 export function Modals() {
   const household = useHousehold();
@@ -20,6 +25,9 @@ export function Modals() {
     roles: "member roles",
     plus: "add something",
     settings: "settings",
+    calendar: "sync to a calendar",
+    icon: "choose a profile icon",
+    stickers: "sticker cabinet",
   }[modal.type];
 
   return (
@@ -32,6 +40,9 @@ export function Modals() {
       {modal.type === "roles" ? <RolesForm /> : null}
       {modal.type === "plus" ? <PlusSheet /> : null}
       {modal.type === "settings" ? <SettingsSheet /> : null}
+      {modal.type === "calendar" ? <CalendarSyncSheet /> : null}
+      {modal.type === "icon" ? <IconForm /> : null}
+      {modal.type === "stickers" ? <StickerForm /> : null}
     </Modal>
   );
 }
@@ -255,6 +266,45 @@ function RolesForm() {
   );
 }
 
+function CalendarSyncSheet() {
+  const household = useHousehold();
+  const { closeModal, showToast } = household;
+
+  function google() {
+    const count = openGoogleCalendar(household);
+    showToast(count > 0 ? "opened google calendar. press save to add it." : count === 0 ? "nothing open to sync yet" : "allow popups, then try again");
+    if (count > 0) closeModal();
+  }
+
+  function apple() {
+    const count = openAppleCalendar(household);
+    showToast(count > 0 ? "opened apple calendar." : count === 0 ? "nothing open to sync yet" : "allow popups, then try again");
+    if (count > 0) closeModal();
+  }
+
+  function outlook() {
+    const count = openOutlookCalendar(household);
+    showToast(count > 0 ? "opened outlook. press save to add it." : count === 0 ? "nothing open to sync yet" : "allow popups, then try again");
+    if (count > 0) closeModal();
+  }
+
+  function file() {
+    const count = downloadCalendar(household);
+    showToast(count > 0 ? "downloaded roominate.ics" : "nothing open to sync yet");
+    if (count > 0) closeModal();
+  }
+
+  return (
+    <div className="stack-form">
+      <p className="quiet">open chores and unpaid bills for this cycle.</p>
+      <button type="button" className="btn btn-blue block" onClick={google}>google calendar</button>
+      <button type="button" className="btn btn-pink block" onClick={apple}>apple calendar</button>
+      <button type="button" className="btn btn-yellow block" onClick={outlook}>outlook</button>
+      <button type="button" className="btn btn-green block" onClick={file}>download calendar file</button>
+    </div>
+  );
+}
+
 function PlusSheet() {
   const { openModal, closeModal } = useHousehold();
   const navigate = useNavigate();
@@ -264,8 +314,71 @@ function PlusSheet() {
       <button type="button" className="btn btn-blue" onClick={() => go("chore")}>add chore</button>
       <button type="button" className="btn btn-pink" onClick={() => go("invite")}>invite roommate</button>
       <button type="button" className="btn btn-yellow" onClick={() => go("expense")}>add expense</button>
-      <button type="button" className="btn" onClick={() => go("item")}>add supply</button>
-      <button type="button" className="btn" onClick={() => { closeModal(); navigate("/swap"); }}>request a chore switch</button>
+      <button type="button" className="btn btn-green" onClick={() => go("item")}>add supply</button>
+      <button type="button" className="btn btn-purple" onClick={() => { closeModal(); navigate("/swap"); }}>request a chore switch</button>
+    </div>
+  );
+}
+
+function IconForm() {
+  const { roommates, currentUserId, setProfileIcon } = useHousehold();
+  const current = roommates.find((roommate) => roommate.id === currentUserId)?.accessory ?? "none";
+  return (
+    <div className="stack-form">
+      <p className="quiet">the bunny is the default. everyone in the house sees the one you pick.</p>
+      <div className="icon-picker">
+        <button type="button" className={cx(current === "none" && "on")} onClick={() => setProfileIcon("none")} aria-label="default bunny">
+          <Bunny size={56} />
+        </button>
+        {profileIcons.map((icon) => (
+          <button
+            key={icon.id}
+            type="button"
+            className={cx(current === icon.id && "on")}
+            onClick={() => setProfileIcon(icon.id)}
+            aria-label={icon.id.replace(/-/g, " ")}
+          >
+            <img src={icon.url} alt="" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StickerForm() {
+  const { stickers, setStickers, showToast } = useHousehold();
+  const chosen = new Set(stickers);
+
+  function toggle(id: string) {
+    if (chosen.has(id)) {
+      setStickers(stickers.filter((sticker) => sticker !== id));
+      return;
+    }
+    if (stickers.length >= STICKER_LIMIT) {
+      showToast(`the cabinet fits ${STICKER_LIMIT} stickers`);
+      return;
+    }
+    setStickers([...stickers, id]);
+  }
+
+  return (
+    <div className="stack-form">
+      <p className="quiet">pick the ones you want in the sidebar. they stay on every page, just for you.</p>
+      <div className="icon-picker">
+        {cabinetStickers.map((sticker) => (
+          <button
+            key={sticker.id}
+            type="button"
+            className={cx(chosen.has(sticker.id) && "on")}
+            onClick={() => toggle(sticker.id)}
+            aria-label={stickerLabel(sticker.id)}
+            aria-pressed={chosen.has(sticker.id)}
+          >
+            <img src={sticker.url} alt="" />
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

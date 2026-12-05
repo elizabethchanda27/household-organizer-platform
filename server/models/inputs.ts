@@ -14,6 +14,19 @@ export const NewUser = z.object({
 });
 
 export const ThemeInput = z.object({ theme: z.enum(["light", "dark"]) });
+export const IconInput = z.object({ icon: z.string().min(1).max(80) });
+export const StickersInput = z.object({
+  stickers: z.array(z.string().min(1).max(80)).max(36),
+  placed: z.array(z.object({
+    n: z.number().int(),
+    id: z.string().min(1).max(80),
+    page: z.string().min(1).max(80),
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100),
+    s: z.number().min(40).max(220).optional(),
+  })).max(24),
+  hidden: z.array(z.string().min(1).max(40)).max(20),
+});
 export const RoleInput = z.object({ profileId: z.string(), role: z.enum(["admin", "member"]) });
 
 export const HouseholdPatch = z.object({

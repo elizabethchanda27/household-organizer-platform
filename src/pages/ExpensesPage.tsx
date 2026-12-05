@@ -1,3 +1,4 @@
+import { Decor } from "../components/Decor";
 import { Bunny, Star } from "../components/illustrations";
 import { IconCard } from "../components/icons";
 import { useHousehold } from "../store";
@@ -33,7 +34,6 @@ export function ExpensesPage() {
     <div className="expenses-page">
       <header className="page-head">
         <div>
-          <p className="kicker only-desktop">roominate</p>
           <h1 className="display small">expense tracker</h1>
           <p className="script">split household costs and keep track of due dates.</p>
         </div>
@@ -94,18 +94,28 @@ export function ExpensesPage() {
         <article className="card mobile-total only-mobile">
           <p>total (household)</p>
           <strong>{money(total)}</strong>
+          <p>your share {money(yourShare)}</p>
           <Bunny size={54} className="bill-bunny" />
           <IconCard />
         </article>
+        <div className="filters only-mobile">
+          {(["current", "upcoming", "history"] as const).map((tab) => (
+            <button key={tab} type="button" className={cx("chip", expenseView === tab && "on")} onClick={() => setExpenseView(tab)}>{tab}</button>
+          ))}
+        </div>
         <div className="mobile-bills only-mobile">
-          {january.map((expense) => (
+          {visible.map((expense) => (
             <button type="button" key={expense.id} className="bill-row" onClick={() => toggleShare(expense.id, currentUserId)}>
               <span className="bill-ico">{icons[expense.icon]}</span>
-              <span>{expense.name}</span>
+              <span className="bill-copy">
+                <span>{expense.name}</span>
+                <small>{prettyDate(expense.due)} · {roommates.length}-way</small>
+              </span>
               <b>{money(expense.amount)}</b>
               <em className={cx("status", statusTone(expense.status))}>{expense.status === "paid" ? "paid" : expense.status}</em>
             </button>
           ))}
+          {visible.length === 0 ? <p className="quiet">nothing in {expenseView}.</p> : null}
         </div>
 
         {(expenseView === "current" || expenseMobile === "overview") && (
@@ -207,7 +217,9 @@ function MonthCalendar() {
             </select>
           </div>
         ))}
-        <Star className="float-star" size={18} fill="#ffe08a" />
+        <Decor id="expenses-star" className="star-slot">
+          <Star className="float-star" size={18} fill="#ffe08a" />
+        </Decor>
       </article>
     </div>
   );

@@ -1,6 +1,6 @@
 /**
- * Calendar export: builds an .ics file (the format Google Calendar, Apple
- * Calendar and Outlook all import) with your open chores and your unpaid bills.
+ * Calendar sync. Google and Outlook open a filled-in event. Apple opens iCloud Calendar.
+ * The file download stays as its own choice.
  */
 
 import type { Chore, Expense, ResetEvery } from "./types";
@@ -37,13 +37,80 @@ function allDayEvent(uid: string, date: string, summary: string, description: st
   ].join("\r\n");
 }
 
-export function buildCalendar(source: CalendarSource) {
-  // Chores are due the last day of the current cycle.
-  const due = addDays(nextResetDate(source.lastReset, source.resetEvery, source.customDays), -1);
+function dueDate(source: CalendarSource) {
+  return addDays(nextResetDate(source.lastReset, source.resetEvery, source.customDays), -1);
+}
+
+function openItems(source: CalendarSource) {
   const chores = source.chores.filter(
     (chore) => !chore.completed && (chore.assigneeId === source.currentUserId || chore.assigneeId === "collaborative"),
   );
   const bills = source.expenses.filter((expense) => !expense.sharesPaid[source.currentUserId]);
+  return { chores, bills };
+}
+
+function googleDay(date: string) {
+  return date.replace(/-/g, "");
+}
+
+function eventDetails(source: CalendarSource) {
+  const { chores, bills } = openItems(source);
+  const details = [
+    ...chores.map((chore) => `chore: ${chore.name} (${chore.minutes} min)`),
+    ...bills.map((expense) => `bill: ${expense.name}`),
+  ].join("\n");
+  return { details, count: chores.length + bills.length };
+}
+
+function openTab(url: string) {
+  return window.open(url, "_blank", "noopener,noreferrer");
+}
+
+export function googleCalendarUrl(title: string, date: string, details: string) {
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates: `${googleDay(date)}/${googleDay(addDays(date, 1))}`,
+    details,
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
+export function openGoogleCalendar(source: CalendarSource) {
+  const due = dueDate(source);
+  const { details, count } = eventDetails(source);
+  if (count === 0) return 0;
+  const opened = openTab(googleCalendarUrl(`${source.householdName} chores`, due, details));
+  return opened ? count : -1;
+}
+
+export function openOutlookCalendar(source: CalendarSource) {
+  const due = dueDate(source);
+  const { details, count } = eventDetails(source);
+  if (count === 0) return 0;
+  const params = new URLSearchParams({
+    path: "/calendar/action/compose",
+    rru: "addevent",
+    subject: `${source.householdName} chores`,
+    body: details,
+    startdt: due,
+    enddt: due,
+    allday: "true",
+  });
+  const opened = openTab(`https://outlook.office.com/calendar/deeplink/compose?${params}`);
+  return opened ? count : -1;
+}
+
+export function openAppleCalendar(source: CalendarSource) {
+  const { count } = eventDetails(source);
+  if (count === 0) return 0;
+  const opened = openTab("https://www.icloud.com/calendar/");
+  return opened ? count : -1;
+}
+
+export function buildCalendar(source: CalendarSource) {
+  const due = dueDate(source);
+  const { chores, bills } = openItems(source);
 
   const events = [
     ...chores.map((chore) =>

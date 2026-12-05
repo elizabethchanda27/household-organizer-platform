@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useHousehold } from "../store";
+import { Decor } from "../components/Decor";
 import { Bunny, Disc, Heart, Polaroid, SkyPhoto, Star, Vinyl } from "../components/illustrations";
 import { IconCalendar, IconList, IconMore, IconPlane, IconShare, IconSwap } from "../components/icons";
 import { Check, Dots, PersonPill, Pill, ProgressMeter, RoommateCard } from "../components/ui";
-import { downloadCalendar } from "../calendar";
-import { cx, cycleLabel, isAwayNow, fairnessScore, money, nextResetLabel, thisMonth } from "../utils";
+import { cx, cycleLabel, fairnessScore, money, nextResetLabel, thisMonth, isAwayNow } from "../utils";
 
 export function ChoresPage() {
   const household = useHousehold();
@@ -43,20 +43,17 @@ export function ChoresPage() {
   const houseScore = chores.reduce((sum, chore) => sum + chore.score, 0);
 
   function pushTools(kind: "calendar" | "todo") {
-    const ready = kind === "calendar"
-      ? integrations.autoCalendar || integrations.google || integrations.apple
-      : integrations.autoTodo || integrations.todoist || integrations.notion;
+    if (kind === "calendar") {
+      openModal({ type: "calendar" });
+      return;
+    }
+    const ready = integrations.autoTodo || integrations.todoist || integrations.notion;
     if (!ready) {
-      showToast(kind === "calendar" ? "connect a calendar first" : "connect a to-do app first");
+      showToast("connect a to-do app first");
       navigate("/schedule/integrations");
       return;
     }
     const open = chores.filter((chore) => chore.assigneeId === currentUserId && !chore.completed);
-    if (kind === "calendar") {
-      const count = downloadCalendar(household);
-      showToast(`calendar file downloaded (${count} event${count === 1 ? "" : "s"}) — open it to add to your calendar`);
-      return;
-    }
     const list = open.map((chore) => `- ${chore.name}`).join("\n");
     void navigator.clipboard?.writeText(list).catch(() => undefined);
     showToast(`copied ${open.length} open chore${open.length === 1 ? "" : "s"} — paste into your to-do app`);
@@ -76,15 +73,23 @@ export function ChoresPage() {
     <div className="chores-page">
       <header className="chores-hero only-desktop">
         <div>
-          <p className="kicker">our household *</p>
           <h1 className="display">chore<br />dashboard.</h1>
           <p className="script">{cycleLabel(household.lastReset, resetEvery, customDays)}</p>
         </div>
-        <div className="hero-art compact">
+        <Decor id="chores-art" className="hero-art compact">
+          <span className="mini-sticker mini-star" role="img" aria-label="star" />
+          <span className="mini-sticker mini-spark" role="img" aria-label="sparkles" />
+          <span className="mini-sticker mini-heart" role="img" aria-label="heart" />
+          <span className="mini-sticker mini-clip" role="img" aria-label="paperclip" />
+          <span className="mini-sticker mini-tape" role="img" aria-label="tape" />
+          <span className="mini-sticker mini-sun" role="img" aria-label="yellow star" />
+          <span className="mini-sticker mini-gem" role="img" aria-label="sparkle" />
+          <span className="mini-sticker mini-pin" role="img" aria-label="pushpin" />
+          <span className="mini-sticker mini-star2" role="img" aria-label="star" />
           <Vinyl size={92} />
           <Polaroid className="tiny-polaroid tilt-r"><SkyPhoto /></Polaroid>
           <Disc size={54} className="disc-float" />
-        </div>
+        </Decor>
         <div className="hero-mates room-grid">
           {roommates.map((roommate) => (
             <RoommateCard key={roommate.id} roommate={roommate} href="/roommates" />
@@ -92,12 +97,34 @@ export function ChoresPage() {
         </div>
       </header>
 
-      <div className="m-page-head only-mobile">
-        <h1 className="display small">chores.</h1>
-        <button type="button" className="btn btn-dark tiny" onClick={() => openModal({ type: "chore" })}>+ add</button>
+      <div className="only-mobile m-chores-top">
+        <div className="m-page-head">
+          <h1 className="display small">chore<br />dashboard.</h1>
+          <button type="button" className="btn btn-dark tiny" onClick={() => openModal({ type: "chore" })}>+ add</button>
+        </div>
+        <p className="script">{cycleLabel(household.lastReset, resetEvery, customDays)}</p>
+        <Decor id="chores-art" className="hero-art compact m-chore-art">
+          <span className="mini-sticker mini-star" role="img" aria-label="star" />
+          <span className="mini-sticker mini-spark" role="img" aria-label="sparkles" />
+          <span className="mini-sticker mini-heart" role="img" aria-label="heart" />
+          <span className="mini-sticker mini-clip" role="img" aria-label="paperclip" />
+          <span className="mini-sticker mini-tape" role="img" aria-label="tape" />
+          <span className="mini-sticker mini-sun" role="img" aria-label="yellow star" />
+          <span className="mini-sticker mini-gem" role="img" aria-label="sparkle" />
+          <span className="mini-sticker mini-pin" role="img" aria-label="pushpin" />
+          <span className="mini-sticker mini-star2" role="img" aria-label="star" />
+          <Vinyl size={92} />
+          <Polaroid className="tiny-polaroid tilt-r"><SkyPhoto /></Polaroid>
+          <Disc size={54} className="disc-float" />
+        </Decor>
+        <div className="hero-mates room-grid">
+          {roommates.map((roommate) => (
+            <RoommateCard key={roommate.id} roommate={roommate} href="/roommates" />
+          ))}
+        </div>
       </div>
 
-      <div className="stat-row only-desktop">
+      <div className="stat-row">
         <article className="card stat-card">
           <h2>household status</h2>
           <p className="ok-pill">{chores.every((chore) => chore.completed) ? "all caught up!" : "still in progress"}</p>
@@ -115,12 +142,12 @@ export function ChoresPage() {
           <p className="quiet">next reset: {nextResetLabel(household.lastReset, resetEvery, customDays)}</p>
         </article>
         <article className="card stat-card vacation-mini">
-          <h2><IconPlane size={16} /> vacation mode</h2>
+          <h2><IconPlane size={18} /> vacation mode</h2>
           <p className="quiet">temporarily redistribute chores when a roommate is away.</p>
           {away && awayTrip?.enabled ? (
             <p className="away-pill">{away.name} is away<br />{awayTrip.from.slice(5)} – {awayTrip.to.slice(5)}</p>
           ) : <p className="away-pill">nobody is away</p>}
-          <Link to="/schedule/vacation">edit</Link>
+          <Link className="btn tiny btn-dark" to="/schedule/vacation">edit</Link>
         </article>
       </div>
 
@@ -187,7 +214,12 @@ export function ChoresPage() {
                   <div>
                     <Link to={`/chores/${chore.id}`}><strong>{chore.name}</strong></Link>
                     <p><Dots value={chore.difficulty} /> {chore.minutes} min · +{chore.score} · {chore.frequency}</p>
-                    <PersonPill id={chore.assigneeId} />
+                    <p><Pill tone={chore.type === "collaborative" ? "purple" : "blue"}>{chore.type}</Pill> <PersonPill id={chore.assigneeId} /></p>
+                    <div className="row-actions">
+                      <Link className="btn tiny" to={`/swap?chore=${chore.id}`}><IconSwap size={14} /> swap</Link>
+                      <button type="button" className="btn tiny" onClick={() => pushTools("calendar")}>calendar</button>
+                      <button type="button" className="btn tiny" onClick={() => pushTools("todo")}>to-do</button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -202,7 +234,7 @@ export function ChoresPage() {
 
         <aside className="chores-side">
           <div className="side-top">
-            <article className="card only-desktop">
+            <article className="card">
               <h2 className="card-title">quick actions</h2>
               <button type="button" className="btn block btn-blue" onClick={() => pushTools("calendar")}><IconCalendar size={16} /> add to calendar</button>
               <button type="button" className="btn block btn-pink" onClick={() => pushTools("todo")}><IconList size={16} /> export to to-do</button>
@@ -242,7 +274,7 @@ export function ChoresPage() {
             </form>
           </article>
 
-          <article className="receipt only-desktop">
+          <article className="receipt">
             <h3>household receipt</h3>
             {january.map((expense) => (
               <p key={expense.id}><span>{expense.name}</span><span>{money(expense.amount)}</span></p>

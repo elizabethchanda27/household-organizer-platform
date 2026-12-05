@@ -1,4 +1,6 @@
+import { useCallback, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { RequireUser } from "./auth/RequireUser";
 import { Layout } from "./components/Layout";
 import { ChoreDetailPage } from "./pages/ChoreDetailPage";
 import { ChoresPage } from "./pages/ChoresPage";
@@ -6,18 +8,23 @@ import { ExpensesPage } from "./pages/ExpensesPage";
 import { HomePage } from "./pages/HomePage";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { InventoryPage } from "./pages/InventoryPage";
+import { LoadingPage } from "./pages/LoadingPage";
+import { LoginPage } from "./pages/LoginPage";
 import { RoommatesPage } from "./pages/RoommatesPage";
 import { SchedulePage } from "./pages/SchedulePage";
+import { SignUpPage } from "./pages/SignUpPage";
 import { SwapPage } from "./pages/SwapPage";
 import { TrackerPage } from "./pages/TrackerPage";
 import { VacationPage } from "./pages/VacationPage";
 import { VotePage } from "./pages/VotePage";
 import { WrappedPage } from "./pages/WrappedPage";
-import { RequireUser } from "./auth/RequireUser";
-import { LoginPage } from "./pages/LoginPage";
-import { SignUpPage } from "./pages/SignUpPage";
 
 export default function App() {
+  const [booting, setBooting] = useState(true);
+  const finishBoot = useCallback(() => setBooting(false), []);
+
+  if (booting) return <LoadingPage onDone={finishBoot} />;
+
   return (
     <BrowserRouter>
       <Routes>

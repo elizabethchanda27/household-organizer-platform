@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bunny, PlaneDoodle, Star } from "../components/illustrations";
-import { Check, PersonPill, ProgressMeter, RoommateCard, ScrollBox } from "../components/ui";
+import { Decor } from "../components/Decor";
+import { PlaneDoodle, Star } from "../components/illustrations";
+import { Check, PersonPill, ProfileFace, ProgressMeter, RoommateCard, ScrollBox } from "../components/ui";
 import { useHousehold } from "../store";
 import type { Roommate, Vacation } from "../types";
 import { addDays, cx, cycleLabel, cycleStart, money, nextResetDate, nextResetLabel, prettyDate, splitAmount, thisMonth, todayIso } from "../utils";
@@ -25,11 +26,9 @@ export function SchedulePage() {
     <div className="schedule-page">
       <header className="sched-hero">
         <div>
-          <p className="kicker">our household</p>
           <h1 className="display small">roommates & scheduling</h1>
           <p className="script">manage the people, plan the chores, and keep things fair.</p>
         </div>
-        <Bunny pose="sit" size={92} shirt="#ff8b8b" />
         <PlaneDoodle className="sched-plane" />
       </header>
 
@@ -71,7 +70,7 @@ export function SchedulePage() {
           <p className="quiet">next reset: {nextResetLabel(lastReset, resetEvery, customDays)} — chores rotate to the next roommate (skipping anyone on vacation).</p>
           <button
             type="button"
-            className="btn tiny"
+            className="btn tiny btn-dark corner-btn"
             onClick={() => {
               if (window.confirm("start a new cycle now? everyone's chores rotate and get unchecked.")) startNewCycle();
             }}
@@ -100,7 +99,10 @@ export function SchedulePage() {
               </div>
             );
           })}
-          <Link to="/schedule/vacation">edit dates & preferences</Link>
+          <div className="corner-actions">
+            <Link className="btn tiny btn-dark" to="/schedule/vacation">edit dates & preferences</Link>
+            <Link className="btn tiny btn-dark" to="/schedule/integrations">reminders & integrations</Link>
+          </div>
         </article>
 
         <article className="card span-tall">
@@ -148,7 +150,7 @@ export function SchedulePage() {
               const choice = vote.roommateId === household.currentUserId && yourVote ? yourVote : vote.choice;
               return (
                 <li key={vote.roommateId}>
-                  <Bunny size={36} accessory={roommate?.accessory} />
+                  <ProfileFace size={36} value={roommate?.accessory} />
                   <span>{roommate?.isYou ? "you" : roommate?.name}</span>
                   <b className={cx("vote-tag", choice)}>{choice === "pending" ? "waiting" : choice === "approve" ? "approve" : "request changes"}</b>
                 </li>
@@ -168,7 +170,7 @@ export function SchedulePage() {
               const roommate = roommates.find((item) => item.id === comment.roommateId);
               return (
                 <div key={comment.id} className="bubble">
-                  <Bunny size={28} accessory={roommate?.accessory} />
+                  <ProfileFace size={28} value={roommate?.accessory} />
                   <div>
                     <p>{comment.text}</p>
                     <small>{roommate?.name} · {comment.time}</small>
@@ -200,13 +202,13 @@ export function SchedulePage() {
               <div key={swap.id} className="agreed-swap">
                 <div className="swap-squares">
                   <article className={cx("swap-square", left?.color)}>
-                    <Bunny size={52} accessory={left?.accessory} />
+                    <ProfileFace size={52} value={left?.accessory} />
                     <strong>{left?.name}</strong>
                     <span>{swap.leftChore}</span>
                   </article>
                   <span className="swap-arrows" aria-hidden>⇄</span>
                   <article className={cx("swap-square", right?.color)}>
-                    <Bunny size={52} accessory={right?.accessory} />
+                    <ProfileFace size={52} value={right?.accessory} />
                     <strong>{right?.name}</strong>
                     <span>{swap.rightChore}</span>
                   </article>
@@ -218,7 +220,7 @@ export function SchedulePage() {
               </div>
             );
           })}
-          <Link to="/swap">request another switch</Link>
+          <Link className="btn tiny btn-dark corner-btn" to="/swap">request another switch</Link>
         </article>
 
         <article className="card">
@@ -253,7 +255,7 @@ export function SchedulePage() {
               )}
             </div>
           ))}
-          <Link to="/inventory">open inventory</Link>
+          <Link className="btn tiny btn-dark corner-btn" to="/inventory">open inventory</Link>
         </article>
 
         <article className="card expense-mini">
@@ -271,8 +273,10 @@ export function SchedulePage() {
               </p>
             );
           })}
-          <Link to="/expenses">open expense tracker</Link>
-          <Star className="float-star" size={18} fill="#ffe08a" />
+          <Link className="btn tiny btn-dark corner-btn" to="/expenses">open expense tracker</Link>
+          <Decor id="schedule-star" className="star-slot">
+            <Star className="float-star" size={18} fill="#ffe08a" />
+          </Decor>
         </article>
       </div>
     </div>

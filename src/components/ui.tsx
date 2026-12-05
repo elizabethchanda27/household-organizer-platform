@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { IconArrow, IconCheck, IconSearch } from "./icons";
+import { asAccessory, profileIconUrl } from "../profileIcons";
 import { Bunny } from "./illustrations";
 import { useHousehold } from "../store";
-import type { Accessory, ColorName, Roommate, Slice } from "../types";
+import type { ColorName, Roommate, Slice } from "../types";
 import { cx, weekProgress } from "../utils";
 
 export function ScrollBox({ className, children }: { className?: string; children: ReactNode }) {
@@ -64,14 +65,14 @@ export function RoommateCard({
   selected?: boolean;
   stat?: ReactNode;
   extra?: ReactNode;
-  accessory?: Accessory;
+  accessory?: string;
   disabled?: boolean;
   badge?: { away: boolean; label: string };
 }) {
   const body = (
     <>
       <span className="bunny-wrap">
-        <Bunny size={68} accessory={accessory ?? roommate.accessory} />
+        <ProfileFace size={68} value={profileIconUrl(roommate.accessory) ? roommate.accessory : accessory ?? roommate.accessory} />
         {badge ? (
           <span className={cx("presence", badge.away && "away")} title={badge.label}>
             {badge.away ? "away" : "home"}
@@ -137,11 +138,18 @@ export function MiniBunny({ id, crown = false }: { id: string; crown?: boolean }
     );
   }
   const roommate = roommates.find((item) => item.id === id);
+  const saved = profileIconUrl(roommate?.accessory);
   return (
     <span className={cx("mini-avatar", roommate?.color ?? "blue")}>
-      <Bunny size={32} accessory={crown ? "crown" : roommate?.accessory ?? "none"} />
+      {saved ? <ProfileFace size={28} value={roommate?.accessory} /> : <Bunny size={32} accessory={crown ? "crown" : asAccessory(roommate?.accessory)} />}
     </span>
   );
+}
+
+export function ProfileFace({ value, size, className }: { value?: string; size: number; className?: string }) {
+  const url = profileIconUrl(value);
+  if (url) return <img className={cx("profile-face", className)} src={url} alt="" width={size} height={size} />;
+  return <Bunny className={className} size={size} accessory={asAccessory(value)} />;
 }
 
 export function ProgressMeter({ compact = false }: { compact?: boolean }) {
@@ -293,11 +301,20 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function Back({ to, label }: { to: string; label: string }) {
+export function Back({ to, label = "back" }: { to: string; label?: string }) {
+  const navigate = useNavigate();
   return (
-    <Link to={to} className="back">
+    <button
+      type="button"
+      className="back"
+      onClick={() => {
+        const idx = window.history.state?.idx;
+        if (typeof idx === "number" && idx > 0) navigate(-1);
+        else navigate(to);
+      }}
+    >
       ← {label}
-    </Link>
+    </button>
   );
 }
 
@@ -352,23 +369,25 @@ export function RemindButton({
   kind: "calendar" | "todo";
   choreName: string;
 }) {
-  const { integrations, showToast } = useHousehold();
+  const { integrations, showToast, openModal } = useHousehold();
   const navigate = useNavigate();
-  const ready = kind === "calendar"
-    ? integrations.autoCalendar || integrations.google || integrations.apple
-    : integrations.autoTodo || integrations.todoist || integrations.notion;
+  const ready = integrations.autoTodo || integrations.todoist || integrations.notion;
 
   return (
     <button
       type="button"
       className="btn block"
       onClick={() => {
+        if (kind === "calendar") {
+          openModal({ type: "calendar" });
+          return;
+        }
         if (!ready) {
-          showToast(kind === "calendar" ? "connect a calendar first" : "connect a to-do app first");
+          showToast("connect a to-do app first");
           navigate("/schedule/integrations");
           return;
         }
-        showToast(kind === "calendar" ? `added “${choreName}” to your calendar` : `added “${choreName}” to your to-do list`);
+        showToast(`added “${choreName}” to your to-do list`);
       }}
     >
       {kind === "calendar" ? "add to calendar" : "add to to-do"}

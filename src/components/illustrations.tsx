@@ -67,7 +67,7 @@ export function Bunny({
         </g>
       ) : null}
       {accessory === "crown" ? (
-        <path d="M24 20 l6 8 6-10 6 10 6-8 v8 H24Z" fill="#ffe08a" stroke={INK} strokeWidth="1.8" />
+        <path d="M30 29 L34 14 L37 26 L40 10 L43 26 L46 14 L50 29 Z" fill="#ffe08a" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
       ) : null}
       {accessory === "bow" ? (
         <path d="M52 20 c6-8 14-6 12 2 c2 8-6 10-12 2 c-6 8-14 6-12-2 c-2-8 6-10 12-2Z" fill="#f7b4cf" stroke={INK} strokeWidth="1.4" />
@@ -90,12 +90,12 @@ export function Bunny({
 
 export function Vinyl({ size = 120, className }: { size?: number; className?: string }) {
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 100 100" aria-hidden>
-      <circle cx="50" cy="50" r="48" fill="#161616" stroke="#111" strokeWidth="2" />
-      <circle cx="50" cy="50" r="36" fill="none" stroke="#2c2c2c" strokeWidth="2" />
-      <circle cx="50" cy="50" r="26" fill="none" stroke="#2c2c2c" strokeWidth="1.5" />
-      <circle cx="50" cy="50" r="16" fill="#e23b45" />
-      <circle cx="50" cy="50" r="3" fill="#f6f1e8" />
+    <svg className={cx("vinyl", className)} width={size} height={size} viewBox="0 0 100 100" aria-hidden>
+      <circle className="vinyl-disc" cx="50" cy="50" r="48" />
+      <circle className="vinyl-groove" cx="50" cy="50" r="36" fill="none" strokeWidth="2" />
+      <circle className="vinyl-groove" cx="50" cy="50" r="26" fill="none" strokeWidth="1.5" />
+      <circle className="vinyl-label" cx="50" cy="50" r="16" />
+      <circle className="vinyl-hole" cx="50" cy="50" r="3" />
     </svg>
   );
 }
@@ -181,7 +181,19 @@ export function PlaneDoodle({ className }: { className?: string }) {
   return (
     <svg className={className} width="86" height="46" viewBox="0 0 86 46" aria-hidden>
       <path d="M4 28 78 8l-16 28-14-8L4 28Z" fill="#fff" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
-      <path d="M48 20 34 34" stroke={INK} strokeWidth="2" />
+      <path d="M48 28 78 8" stroke={INK} strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function Postcard({ className }: { className?: string }) {
+  return (
+    <svg className={className} width="92" height="64" viewBox="0 0 92 64" aria-hidden>
+      <rect x="2" y="3" width="88" height="58" rx="6" fill="#fffdf6" stroke={INK} strokeWidth="2.2" />
+      <path d="M38 8v48" stroke={INK} strokeWidth="1.6" />
+      <path d="M10 18h20M10 28h16M10 38h18" stroke={INK} strokeWidth="1.7" strokeLinecap="round" />
+      <rect x="68" y="10" width="16" height="18" rx="2" fill="#ffd6e6" stroke={INK} strokeWidth="1.6" />
+      <path d="M46 36h34M46 46h24" stroke={INK} strokeWidth="1.7" strokeLinecap="round" />
     </svg>
   );
 }
@@ -191,8 +203,7 @@ export function TicketStub({ className }: { className?: string }) {
     <svg className={className} width="132" height="64" viewBox="0 0 132 64" aria-hidden>
       <path d="M6 8h96a10 10 0 0 0 0 20 10 10 0 0 0 0 20H6V8Z" fill="#fff6d8" stroke={INK} strokeWidth="2.2" />
       <path d="M92 16v26" stroke={INK} strokeWidth="1.8" strokeDasharray="2.5 3" />
-      <text x="14" y="30" fontFamily="Nunito, sans-serif" fontSize="12" fontWeight="800" fill={INK}>BOARDING</text>
-      <text x="14" y="44" fontFamily="Nunito, sans-serif" fontSize="11" fontWeight="700" fill={INK}>jan 22</text>
+      <text x="14" y="34" fontFamily="Nunito, sans-serif" fontSize="12" fontWeight="800" fill={INK}>BOARDING</text>
     </svg>
   );
 }

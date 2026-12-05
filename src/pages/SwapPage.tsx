@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Bunny, Star } from "../components/illustrations";
-import { RoommateCard } from "../components/ui";
+import { ProfileFace, RoommateCard } from "../components/ui";
 import { useHousehold } from "../store";
 import { cx } from "../utils";
 
@@ -142,10 +141,9 @@ function Review({ swapId }: { swapId: string }) {
     <div className="swap-page">
       <HistoryBack />
       <h1 className="display small">chore swap request</h1>
-      <Star className="float-star" size={26} />
       <div className="review-grid">
         <article className={cx("card swap-side", "give")}>
-          <Bunny size={72} accessory={from.accessory} />
+          <ProfileFace size={72} value={from.accessory} />
           <h2>{from.name}</h2>
           <p className="quiet">current</p>
           <p><b>give:</b> {swap.giveName}</p>
@@ -153,7 +151,7 @@ function Review({ swapId }: { swapId: string }) {
         </article>
         <div className="swap-arrows big" aria-hidden>⇄</div>
         <article className="card swap-side take">
-          <Bunny size={72} accessory={to.accessory} />
+          <ProfileFace size={72} value={to.accessory} />
           <h2>{to.name}</h2>
           <p className="quiet">requesting</p>
           <p><b>take:</b> {swap.takeName}</p>

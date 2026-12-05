@@ -12,7 +12,7 @@ export function ChoreDetailPage() {
   if (!chore) {
     return (
       <div className="detail-page">
-        <Back to="/chores" label="back to chores" />
+        <Back to="/chores" />
         <article className="card"><p>that chore isn't on the list anymore.</p></article>
       </div>
     );
@@ -20,7 +20,7 @@ export function ChoreDetailPage() {
 
   return (
     <div className="detail-page">
-      <Back to="/chores" label="back to chores" />
+      <Back to="/chores" />
       <article className="card detail-card">
         <Star className="doodle d1" size={22} fill="#ffe08a" />
         <Star className="doodle d2" size={18} />

@@ -28,7 +28,7 @@ export interface Roommate {
   points: number;
   duties: string;
   color: ColorName;
-  accessory: Accessory;
+  accessory: string;
   isYou?: boolean;
 }
 
@@ -193,6 +193,9 @@ export type ModalState =
   | { type: "roles" }
   | { type: "plus" }
   | { type: "settings" }
+  | { type: "calendar" }
+  | { type: "icon" }
+  | { type: "stickers" }
   | null;
 
 /** Records shaped like the household API. The screens keep their own view of this data. */
@@ -310,6 +313,9 @@ export interface AppState {
   integrations: Integrations;
   scheduleFinalized: boolean;
   roles: Record<string, "admin" | "member">;
+  stickers: string[];
+  placed: { n: number; id: string; page: string; x: number; y: number; s: number }[];
+  hiddenDecor: string[];
   month: MonthKey;
   expenseView: ExpenseTab;
   expenseMobile: ExpenseMobileTab;
