@@ -9,7 +9,7 @@ import { Dots } from "../components/ui";
 import { cx, cycleLabel, isAwayNow, prettyDate, presenceLabel, thisMonth } from "../utils";
 
 export function HomePage() {
-const { householdName, lastReset, resetEvery, customDays, chores, roommates, goals, upNext, expenses, vacations, toggleChore, toggleGoal, toggleUpNext, openModal, currentUserId, yourVote, inventory, toggleShare, undoRestock } = useHousehold();
+const { householdName, lastReset, resetEvery, customDays, chores, roommates, goals, upNext, expenses, vacations, toggleChore, toggleGoal, toggleUpNext, openModal, currentUserId, yourVote, inventory, toggleShare, undoRestock, markRestocked } = useHousehold();
 const navigate = useNavigate();  const dates = expenses.filter((expense) => expense.month === thisMonth());
   const awayLabel = (id: string) => {
     const trip = vacations[id];
@@ -28,7 +28,7 @@ const navigate = useNavigate();  const dates = expenses.filter((expense) => expe
     upcoming.push({ id: `bill-${expense.id}`, label: `pay ${expense.name}`, due: prettyDate(expense.due), urgent: expense.status === "due soon", href: "/expenses", onCheck: () => toggleShare(expense.id, currentUserId) });
   }
   for (const item of inventory.filter((supply) => supply.requested)) {
-    upcoming.push({ id: `stock-${item.id}`, label: `restock ${item.name}`, due: item.stockLabel, href: "/inventory", onCheck: () => undoRestock(item.id) });
+    upcoming.push({ id: `stock-${item.id}`, label: `restock ${item.name}`, due: item.stockLabel, href: "/inventory", onCheck: () => markRestocked(item.id) });
   }
 
   return (
