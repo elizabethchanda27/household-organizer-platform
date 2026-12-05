@@ -100,7 +100,7 @@ function Create() {
         <button
           type="button"
           className="btn btn-dark block"
-          onClick={() => {
+          onClick={async () => {
             if (!giveId || !takeId || giveId === takeId) {
               setError("pick two different chores");
               return;
@@ -113,7 +113,7 @@ function Create() {
             const partner = takeHolder && takeHolder.assigneeId !== "collaborative" && takeHolder.assigneeId !== currentUserId
               ? takeHolder.assigneeId
               : roommates.find((roommate) => roommate.id !== currentUserId)?.id ?? currentUserId;
-            const id = createSwap({
+            const id = await createSwap({
               fromId: currentUserId,
               toId: partner,
               giveChoreId: giveId,
@@ -121,7 +121,7 @@ function Create() {
               message,
               approverIds: approvers,
             });
-            navigate(`/swap/${id}`);
+            if (id) navigate(`/swap/${id}`);
           }}
         >
           send switch request

@@ -1,6 +1,6 @@
 /**
  * This file exports a `db` object, which serves as the primary reference to the
- * database and the Drizzle ORM (same setup as the Oriole assignment).
+ * database and the Drizzle ORM.
  *
  * The `relations` object (see `relations.ts`) is passed to Drizzle so that the
  * relational query API (`db.query.<table>`) knows how our tables connect.

@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import { STORAGE_KEY } from "./data";
 import "./index.css";
+import { TRPCReactProvider } from "./utils/trpc/provider";
+
 
 try {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -16,6 +18,8 @@ try {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <TRPCReactProvider>
+      <App />
+    </TRPCReactProvider>
   </StrictMode>,
 );

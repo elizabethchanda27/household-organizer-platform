@@ -1,10 +1,10 @@
 /**
- * tRPC setup (same structure as the Oriole assignment).
+ * tRPC setup.
  *
  * Each tRPC route is given context, including:
  * - **subject**: the currently signed-in user, verified by Supabase Auth.
  *
- * Two procedure stems are defined:
+ * Two procedures are defined:
  * - **publicProcedure**: anyone can call it.
  * - **protectedProcedure**: the user must be signed in, or an `UNAUTHORIZED` error is thrown.
  */
@@ -16,7 +16,6 @@ import { ZodError } from "zod";
 import type { Subject } from "../models/auth";
 import { createSupabaseServerClient } from "../utils/supabase/server";
 
-/** Define the context */
 interface CreateContextOptions {
   subject: Subject | null;
 }
@@ -56,7 +55,6 @@ export const createCallerFactory = t.createCallerFactory;
 
 export const createTRPCRouter = t.router;
 
-/** Logs how long each procedure takes (like Oriole's timing middleware). */
 const timingMiddleware = t.middleware(async ({ next, path }) => {
   const start = Date.now();
   const result = await next();
@@ -64,10 +62,10 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
   return result;
 });
 
-/** Public (unauthenticated) procedure */
+// Public unauthenticated procedure
 export const publicProcedure = t.procedure.use(timingMiddleware);
 
-/** Protected (authenticated) procedure: `ctx.subject` is the signed-in user. */
+// Protected authenticated procedure
 export const protectedProcedure = t.procedure
   .use(timingMiddleware)
   .use(({ ctx, next }) => {

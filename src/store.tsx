@@ -1,6 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { accessoryPalette, createSeed, CURRENT_USER_ID, STORAGE_KEY } from "./data";
+import { createSeed, STORAGE_KEY } from "./data";
+import { createSupabaseComponentClient } from "./utils/supabase/component";
+import { api } from "./utils/trpc/api";
+import type { RouterOutputs } from "./utils/trpc/api";
+import { uid } from "./utils";
 import { mirrorSchema } from "./schema";
 import type {
   AppState,
@@ -13,7 +17,6 @@ import type {
   SwapRequest,
   Vacation,
 } from "./types";
-import { uid } from "./utils";
 
 export interface Notice {
   id: string;
@@ -24,7 +27,9 @@ export interface Notice {
 interface HouseholdStore extends AppState {
   currentUserId: string;
   currentUser: Roommate;
+  inviteCode: string;
   notices: Notice[];
+  refresh: () => Promise<void>;
   showToast: (message: string) => void;
   toggleTheme: () => void;
   openModal: (modal: NonNullable<ModalState>) => void;
@@ -66,37 +71,64 @@ interface HouseholdStore extends AppState {
     takeChoreId: string;
     message: string;
     approverIds: string[];
-  }) => string;
+  }) => Promise<string>;
   setApproval: (swapId: string, roommateId: string) => void;
   declineSwap: (swapId: string) => void;
   setMonth: (month: AppState["month"]) => void;
   setTrackerRoommate: (id: string) => void;
-  resetDemo: () => void;
+  signOut: () => void;
 }
 
 const HouseholdContext = createContext<HouseholdStore | null>(null);
 
-function loadState(): AppState {
-  const base = createSeed();
+//Everything `api.household.load` returns (the data that lives in Supabase).
+export type HouseData = RouterOutputs["household"]["load"];
+
+function defaultVacation(): Vacation {
+  const today = new Date();
+  const later = new Date(today);
+  later.setDate(today.getDate() + 4);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  return { enabled: false, from: iso(today), to: iso(later), preference: "auto", note: "", coverIds: [] };
+}
+
+// Expense is paid once every roommate paid their share.
+function withStatus(expense: Expense, roommates: Roommate[]): Expense {
+  const everyonePaid = roommates.length > 0 && roommates.every((roommate) => expense.sharesPaid[roommate.id]);
+  const status: ExpenseStatus = everyonePaid ? "paid" : expense.baseStatus === "paid" ? "pending" : expense.baseStatus;
+  return { ...expense, status };
+}
+
+// Small per-user screen preferences that are not worth a database table.
+type LocalPrefs = Pick<AppState, "goals" | "upNext" | "integrations">;
+
+function prefsKey(userId: string) {
+  return `${STORAGE_KEY}-prefs-${userId}`;
+}
+
+function loadPrefs(userId: string): Partial<LocalPrefs> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return base;
-    const parsed = JSON.parse(raw) as { version?: number; state?: AppState };
-    if (parsed.version !== 1 || !parsed.state) return base;
-    const merged = { ...base, ...parsed.state, toast: null, modal: null, notifOpen: false };
-    if (!parsed.state.schema) {
-      merged.schema = mirrorSchema(undefined, { ...merged, currentUserId: CURRENT_USER_ID });
-    }
-    return merged;
+    return JSON.parse(localStorage.getItem(prefsKey(userId)) ?? "{}") as Partial<LocalPrefs>;
   } catch {
-    return base;
+    return {};
   }
 }
 
-function withStatus(expense: Expense, roommates: Roommate[]): Expense {
-  const everyonePaid = roommates.every((roommate) => expense.sharesPaid[roommate.id]);
-  const status: ExpenseStatus = everyonePaid ? "paid" : expense.baseStatus === "paid" ? "pending" : expense.baseStatus;
-  return { ...expense, status };
+// Start from the sample's screen settings, then put the real household data on top.
+function buildState(userId: string, data: HouseData): AppState {
+  const base = createSeed();
+  const { inviteCode: _inviteCode, ...house } = data;
+  void _inviteCode;
+  const state: AppState = {
+    ...base,
+    ...loadPrefs(userId),
+    ...house,
+    trackerRoommate: data.roommates[0]?.id ?? "",
+    toast: null,
+    modal: null,
+    notifOpen: false,
+  };
+  return { ...state, schema: mirrorSchema(undefined, { ...state, currentUserId: userId }) };
 }
 
 function applySwap(state: AppState, swap: SwapRequest): AppState {
@@ -120,7 +152,7 @@ function applySwap(state: AppState, swap: SwapRequest): AppState {
         rightId: swap.toId,
         leftChore: swap.giveName,
         rightChore: swap.takeName,
-        when: "jan 20 – jan 26",
+        when: "this week",
       },
       ...state.agreedSwaps,
     ],
@@ -138,18 +170,66 @@ function finishSwap(state: AppState, swap: SwapRequest): { state: AppState; mess
   return { state: applySwap(state, swap), message: "everyone agreed — those chores are switched" };
 }
 
-export function HouseholdProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(loadState);
+interface ProviderProps {
+  userId: string;
+  initial: HouseData;
+  children: ReactNode;
+}
+
+export function HouseholdProvider({ userId, initial, children }: ProviderProps) {
+  const CURRENT_USER_ID = userId;
+  // tRPC client, used to call the API from inside the store's actions.
+  const client = api.useUtils().client;
+  const [state, setState] = useState<AppState>(() => buildState(userId, initial));
+  const [inviteCode, setInviteCode] = useState(initial.inviteCode);
   const toastTimer = useRef<number | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = state.theme;
+    localStorage.setItem(`${STORAGE_KEY}-theme`, state.theme);
   }, [state.theme]);
 
   useEffect(() => {
-    const snapshot = { ...state, toast: null, modal: null, notifOpen: false };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, state: snapshot }));
-  }, [state]);
+    const prefs: LocalPrefs = { goals: state.goals, upNext: state.upNext, integrations: state.integrations };
+    localStorage.setItem(prefsKey(userId), JSON.stringify(prefs));
+  }, [state.goals, state.upNext, state.integrations, userId]);
+
+  // Re-read everything from Supabase (after adding rows, or when a roommate changed something).
+  async function refresh() {
+    try {
+      const data = await client.household.load.query();
+      const { inviteCode: code, ...house } = data;
+      setInviteCode(code);
+      setState((current) => {
+        const next = { ...current, ...house };
+        if (!next.roommates.some((roommate) => roommate.id === next.trackerRoommate)) {
+          next.trackerRoommate = next.roommates[0]?.id ?? "";
+        }
+        return withSchema(current, next);
+      });
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  // Pick up roommates' changes when you come back to the tab.
+  useEffect(() => {
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  });
+
+  // Run a database write. If it fails, say so and reload the real data.
+  function save(work: Promise<unknown>, reload = false) {
+    work
+      .then(() => (reload ? refresh() : undefined))
+      .catch((error: unknown) => {
+        console.error(error);
+        setState((current) => ({ ...current, toast: "couldn't save that — check your connection" }));
+        arm();
+        void refresh();
+      });
+  }
 
   function arm() {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -184,7 +264,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const fallbackUser: Roommate = {
     id: CURRENT_USER_ID,
-    name: "alex",
+    name: "you",
     points: 0,
     duties: "",
     color: "blue",
@@ -198,13 +278,17 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     ...state,
     currentUserId: CURRENT_USER_ID,
     currentUser,
+    inviteCode,
     notices,
+    refresh,
     showToast(message) {
       setState((current) => ({ ...current, toast: message }));
       arm();
     },
     toggleTheme() {
-      setState((current) => withSchema(current, { ...current, theme: current.theme === "light" ? "dark" : "light" }));
+      const theme = state.theme === "light" ? "dark" : "light";
+      setState((current) => withSchema(current, { ...current, theme }));
+      save(client.profiles.setTheme.mutate({ theme }));
     },
     openModal(modal) {
       setState((current) => ({ ...current, modal }));
@@ -217,8 +301,11 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     },
     setHouseholdName(name) {
       setState((current) => withSchema(current, { ...current, householdName: name }));
+      if (name.trim()) save(client.household.update.mutate({ name: name.trim() }));
     },
     toggleChore(id) {
+      const target = state.chores.find((item) => item.id === id);
+      if (target) save(client.chores.setDone.mutate({ choreId: id, completed: !target.completed }));
       flash((current) => {
         const chore = current.chores.find((item) => item.id === id);
         if (!chore) return current;
@@ -240,13 +327,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       }, state.chores.find((item) => item.id === id)?.completed ? "marked incomplete" : "chore checked off");
     },
     addChore(chore) {
-      flash((current) => ({
-        ...current,
-        modal: null,
-        chores: [...current.chores, { ...chore, id: uid("chore"), completed: false }],
-      }), "chore added to the master list");
+      flash((current) => ({ ...current, modal: null }), "chore added to the master list");
+      save(client.chores.create.mutate(chore), true);
     },
     assignChore(id, assigneeId) {
+      const target = state.chores.find((item) => item.id === id);
+      if (target && target.assigneeId !== assigneeId) save(client.chores.setAssignee.mutate({ choreId: id, assigneeId }));
       setState((current) => {
         const chore = current.chores.find((item) => item.id === id);
         if (!chore || chore.assigneeId === assigneeId) return current;
@@ -277,49 +363,28 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     setChoreSort(choreSort) {
       setState((current) => ({ ...current, choreSort }));
     },
-    addRoommate(input) {
-      flash((current) => {
-        const id = uid("rm");
-        const roommate: Roommate = {
-          id,
-          name: input.name.trim(),
-          duties: input.duties.trim() || "new to the house",
-          points: 0,
-          color: input.color,
-          accessory: accessoryPalette[current.roommates.length % accessoryPalette.length] ?? "flower",
-        };
-        return {
-          ...current,
-          modal: null,
-          roommates: [...current.roommates, roommate],
-          roles: { ...current.roles, [id]: "member" },
-          vacations: { ...current.vacations, [id]: { enabled: false, from: "2026-01-22", to: "2026-01-26", preference: "auto", note: "", coverIds: [] } },
-          expenses: current.expenses.map((expense) => ({
-            ...expense,
-            sharesPaid: { ...expense.sharesPaid, [id]: expense.status === "paid" },
-          })),
-        };
-      }, `${input.name.trim()} joined the house`);
+    addRoommate() {
+      // Roommates join by signing up and entering the invite code, so this just shares the code.
+      void navigator.clipboard?.writeText(inviteCode).catch(() => undefined);
+      flash((current) => ({ ...current, modal: null }), `invite code ${inviteCode} copied — send it to your roommate`);
     },
     setRole(id, role) {
       setState((current) => ({ ...current, roles: { ...current.roles, [id]: role } }));
+      save(client.profiles.setRole.mutate({ profileId: id, role }));
     },
     setReset(resetEvery) {
       flash((current) => ({ ...current, resetEvery }), "reset schedule updated");
+      save(client.household.update.mutate({ resetEvery }));
     },
     setCustomDays(customDays) {
       setState((current) => withSchema(current, { ...current, customDays, resetEvery: "custom" }));
+      save(client.household.update.mutate({ customDays, resetEvery: "custom" }));
     },
     setVacation(id, partial) {
+      const updated: Vacation = { ...(state.vacations[id] ?? defaultVacation()), ...partial };
+      save(client.schedule.setVacation.mutate({ profileId: id, ...updated }));
       setState((current) => {
-        const existing = current.vacations[id] ?? {
-          enabled: false,
-          from: "2026-01-22",
-          to: "2026-01-26",
-          preference: "auto" as const,
-          note: "",
-          coverIds: [] as string[],
-        };
+        const existing = current.vacations[id] ?? defaultVacation();
         return withSchema(current, { ...current, vacations: { ...current.vacations, [id]: { ...existing, ...partial } } });
       });
     },
@@ -336,22 +401,25 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       }));
     },
     addNote(text) {
-      flash((current) => ({
-        ...current,
-        notes: [...current.notes, { id: uid("note"), text: text.trim() }],
-      }), "note added");
+      flash((current) => current, "note added");
+      save(client.schedule.addNote.mutate({ text: text.trim() }), true);
     },
     addComment(text) {
-      const stamp = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).toLowerCase();
-      flash((current) => ({
-        ...current,
-        comments: [...current.comments, { id: uid("comment"), roommateId: CURRENT_USER_ID, text: text.trim(), time: stamp }],
-      }), "comment posted");
+      flash((current) => current, "comment posted");
+      save(client.schedule.addComment.mutate({ text: text.trim() }), true);
     },
     setVoteComment(voteComment) {
       setState((current) => ({ ...current, voteComment }));
     },
     submitVote(choice, comment) {
+      save(
+        Promise.all([
+          client.schedule.vote.mutate({ choice, comment }),
+          client.household.update.mutate({ scheduleFinalized: true }),
+          choice === "changes" && comment.trim() ? client.schedule.addComment.mutate({ text: comment.trim() }) : null,
+        ]),
+        true,
+      );
       flash((current) => ({
         ...current,
         yourVote: choice,
@@ -362,13 +430,14 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         ),
         comments:
           choice === "changes" && comment.trim()
-            ? [...current.comments, { id: uid("comment"), roommateId: CURRENT_USER_ID, text: comment.trim(), time: "just now" }]
+            ? [...current.comments, { id: `comment-${Date.now()}`, roommateId: CURRENT_USER_ID, text: comment.trim(), time: "just now" }]
             : current.comments,
         upNext: current.upNext.map((item) => (item.id === "u1" ? { ...item, done: true } : item)),
       }), choice === "approve" ? "you approved the schedule" : "change request sent");
     },
     finalizeSchedule() {
       flash((current) => ({ ...current, scheduleFinalized: true }), "schedule sent to your roommates");
+      save(client.household.update.mutate({ scheduleFinalized: true }));
     },
     toggleIntegration(key) {
       flash((current) => ({
@@ -377,24 +446,11 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       }), "integration updated");
     },
     addExpense(input) {
-      flash((current) => {
-        const sharesPaid = Object.fromEntries(current.roommates.map((roommate) => [roommate.id, false]));
-        const expense: Expense = {
-          id: uid("bill"),
-          name: input.name.trim(),
-          amount: input.amount,
-          split: `${current.roommates.length}-way`,
-          due: input.due,
-          status: "pending",
-          baseStatus: "pending",
-          month: input.due.slice(0, 7),
-          icon: input.icon,
-          sharesPaid,
-        };
-        return { ...current, modal: null, expenses: [...current.expenses, expense] };
-      }, "expense added");
+      flash((current) => ({ ...current, modal: null }), "expense added");
+      save(client.expenses.create.mutate({ ...input, name: input.name.trim() }), true);
     },
     updateExpense(id, patch) {
+      save(client.expenses.update.mutate({ expenseId: id, ...patch }));
       setState((current) => ({
         ...current,
         expenses: current.expenses.map((expense) => {
@@ -412,6 +468,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       }));
     },
     toggleShare(expenseId, roommateId) {
+      const expense = state.expenses.find((item) => item.id === expenseId);
+      if (expense) save(client.expenses.setShares.mutate({ shares: [{ expenseId, profileId: roommateId, paid: !expense.sharesPaid[roommateId] }] }));
       setState((current) => ({
         ...current,
         expenses: current.expenses.map((expense) => {
@@ -422,6 +480,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       }));
     },
     settleRoommate(roommateId) {
+      const january = state.expenses.filter((expense) => expense.month === "2026-01");
+      const allPaidNow = january.every((expense) => expense.sharesPaid[roommateId]);
+      save(client.expenses.setShares.mutate({ shares: january.map((expense) => ({ expenseId: expense.id, profileId: roommateId, paid: !allPaidNow })) }));
       setState((current) => {
         const january = current.expenses.filter((expense) => expense.month === "2026-01");
         const allPaid = january.every((expense) => expense.sharesPaid[roommateId]);
@@ -443,26 +504,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     },
     addItem(input) {
       const level = input.status === "ok" || input.status === "good" ? 78 : input.status === "need restock" ? 12 : 34;
-      flash((current) => ({
-        ...current,
-        modal: null,
-        inventory: [
-          {
-            id: uid("item"),
-            name: input.name.trim(),
-            stockLabel: input.stockLabel.trim(),
-            level,
-            status: input.status,
-            lastRestocked: "today",
-            restockedBy: current.roommates.find((roommate) => roommate.isYou)?.name ?? "alex",
-            requested: false,
-          },
-          ...current.inventory,
-        ],
-      }), "item added to the inventory");
+      flash((current) => ({ ...current, modal: null }), "item added to the inventory");
+      save(client.supplies.create.mutate({ name: input.name.trim(), stockLabel: input.stockLabel.trim(), status: input.status, level }), true);
     },
     requestRestock(itemId) {
       const name = state.inventory.find((item) => item.id === itemId)?.name ?? "that item";
+      save(client.supplies.setRequested.mutate({ itemId, requested: true }));
       flash((current) => ({
         ...current,
         modal: null,
@@ -471,6 +518,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     },
     undoRestock(itemId) {
       const name = state.inventory.find((item) => item.id === itemId)?.name ?? "that item";
+      save(client.supplies.setRequested.mutate({ itemId, requested: false }));
       flash((current) => ({
         ...current,
         inventory: current.inventory.map((item) => (item.id === itemId ? { ...item, requested: false } : item)),
@@ -479,33 +527,37 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     setInventoryFilter(inventoryFilter) {
       setState((current) => ({ ...current, inventoryFilter }));
     },
-    createSwap(input) {
-      const id = uid("swap");
-      const give = state.chores.find((chore) => chore.id === input.giveChoreId);
-      const take = state.chores.find((chore) => chore.id === input.takeChoreId);
-      flash((current) => ({
-        ...current,
-        swaps: [
-          {
-            id,
-            fromId: input.fromId,
-            toId: input.toId,
-            giveChoreId: input.giveChoreId,
-            giveName: give?.name ?? "chore",
-            giveMeta: give ? `${give.minutes} min, +${give.score} pts` : "",
-            takeChoreId: input.takeChoreId,
-            takeName: take?.name ?? "chore",
-            takeMeta: take ? `${take.minutes} min, +${take.score} pts` : "",
-            message: input.message.trim(),
-            approvals: input.approverIds.map((roommateId) => ({ roommateId, status: "pending" as const })),
-            status: "pending" as const,
-          },
-          ...current.swaps,
-        ],
-      }), "switch request sent");
-      return id;
+    async createSwap(input) {
+      try {
+        const id = await client.switches.create.mutate({
+          toId: input.toId,
+          giveChoreId: input.giveChoreId,
+          takeChoreId: input.takeChoreId,
+          message: input.message.trim(),
+          approverIds: input.approverIds,
+        });
+        await refresh();
+        flash((current) => current, "switch request sent");
+        return id;
+      } catch (error) {
+        console.error(error);
+        flash((current) => current, "couldn't send that request — try again");
+        return "";
+      }
     },
     setApproval(swapId, roommateId) {
+      const existing = state.swaps.find((swap) => swap.id === swapId);
+      if (existing && existing.status === "pending") {
+        const approvals = existing.approvals.map((approval) =>
+          approval.roommateId === roommateId
+            ? { ...approval, status: approval.status === "approved" ? ("pending" as const) : ("approved" as const) }
+            : approval,
+        );
+        const nowApproved = approvals.find((approval) => approval.roommateId === roommateId)?.status === "approved";
+        const everyone = approvals.every((approval) => approval.status === "approved");
+        // The server switches the two chores once everyone has approved.
+        save(client.switches.setApproval.mutate({ switchId: swapId, profileId: roommateId, approved: nowApproved }), everyone);
+      }
       flash((current) => {
         const existing = current.swaps.find((swap) => swap.id === swapId);
         if (!existing || existing.status !== "pending") return current;
@@ -530,6 +582,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       arm();
     },
     declineSwap(swapId) {
+      save(client.switches.decline.mutate({ switchId: swapId }));
       flash((current) => ({
         ...current,
         swaps: current.swaps.map((swap) => (swap.id === swapId ? { ...swap, status: "declined" } : swap)),
@@ -541,10 +594,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     setTrackerRoommate(trackerRoommate) {
       setState((current) => ({ ...current, trackerRoommate }));
     },
-    resetDemo() {
-      localStorage.removeItem(STORAGE_KEY);
-      setState({ ...createSeed(), toast: "sample household restored" });
-      arm();
+    signOut() {
+      void createSupabaseComponentClient().auth.signOut().then(() => {
+        window.location.href = "/login";
+      });
     },
   };
 
