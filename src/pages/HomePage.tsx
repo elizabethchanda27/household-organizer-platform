@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { weekDays } from "../data";
 import { useHousehold } from "../store";
 import { Bunny, Heart, Polaroid, SkyPhoto, Star, Vinyl, Barcode } from "../components/illustrations";
@@ -8,13 +8,28 @@ import { Dots } from "../components/ui";
 import { cx, cycleLabel, isAwayNow, prettyDate, presenceLabel, thisMonth } from "../utils";
 
 export function HomePage() {
-  const { householdName, lastReset, resetEvery, customDays, chores, roommates, goals, upNext, expenses, vacations, toggleChore, toggleGoal, toggleUpNext, openModal, toggleNotif, notices } = useHousehold();
+  const { householdName, lastReset, resetEvery, customDays, chores, roommates, goals, expenses, vacations, toggleChore, toggleGoal, openModal, toggleNotif, notices, currentUserId, yourVote, inventory, toggleShare, undoRestock, } = useHousehold();
+  const navigate = useNavigate();
   const dates = expenses.filter((expense) => expense.month === thisMonth());
   const awayLabel = (id: string) => {
     const trip = vacations[id];
     return presenceLabel(trip);
   };
-  const preview = chores.filter((chore) => chore.onHome);
+  const preview = [...chores].sort((a, b) => Number(a.completed) - Number(b.completed));
+  
+  const upcoming: { id: string; label: string; due: string; urgent?: boolean; href: string; onCheck: () => void }[] = [];
+  if (!yourVote) {
+    upcoming.push({ id: "vote", label: "vote on new schedule", due: "due today!", urgent: true, href: "/schedule/vote", onCheck: () => navigate("/schedule/vote") });
+  }
+  for (const chore of chores.filter((item) => item.assigneeId === currentUserId && !item.completed)) {
+    upcoming.push({ id: `chore-${chore.id}`, label: chore.name, due: chore.frequency, href: `/chores/${chore.id}`, onCheck: () => toggleChore(chore.id) });
+  }
+  for (const expense of expenses.filter((item) => item.status !== "paid" && !item.sharesPaid[currentUserId])) {
+    upcoming.push({ id: `bill-${expense.id}`, label: `pay ${expense.name}`, due: prettyDate(expense.due), urgent: expense.status === "due soon", href: "/expenses", onCheck: () => toggleShare(expense.id, currentUserId) });
+  }
+  for (const item of inventory.filter((supply) => supply.requested)) {
+    upcoming.push({ id: `stock-${item.id}`, label: `restock ${item.name}`, due: item.stockLabel, href: "/inventory", onCheck: () => undoRestock(item.id) });
+  }
 
   return (
     <div className="home">
@@ -56,7 +71,7 @@ export function HomePage() {
               <button type="button" className="qa blue" onClick={() => openModal({ type: "chore" })}><IconPlus /> add chore</button>
               <button type="button" className="qa pink" onClick={() => openModal({ type: "invite" })}><IconUsers /> invite roommate</button>
               <Link className="qa yellow" to="/swap"><IconSwap /> swap chore</Link>
-              <button type="button" className="qa gray" onClick={() => openModal({ type: "calendar" })}><IconCalendar /> sync to calendar</button>
+              <Link className="qa gray" to="/schedule/integrations"><IconCalendar /> sync to calendar</Link>
             </div>
           </article>
         </div>
@@ -121,10 +136,11 @@ export function HomePage() {
               <header className="card-head">
                 <h2 className="card-title">up next <IconArrow size={18} /></h2>
               </header>
-              {upNext.map((item) => (
+              {upcoming.length === 0 ? <p className="quiet">nothing due. nice!</p> : null}
+              {upcoming.map((item) => (
                 <div className="next-row" key={item.id}>
-                  <Check checked={item.done} onClick={() => toggleUpNext(item.id)} label={item.label} />
-                  {item.href ? <Link to={item.href}>{item.label}</Link> : <span>{item.label}</span>}
+                  <Check checked={false} onClick={item.onCheck} label={item.label} />
+                  <Link to={item.href}>{item.label}</Link>
                   <span className={cx("due", item.urgent && "urgent")}>{item.due}</span>
                 </div>
               ))}
@@ -207,10 +223,10 @@ export function HomePage() {
         </article>
         <article className="card">
           <h2 className="card-title">up next</h2>
-          {upNext.map((item) => (
+          {upcoming.map((item) => (
             <div className="next-row" key={item.id}>
-              <Check checked={item.done} onClick={() => toggleUpNext(item.id)} label={item.label} />
-              {item.href ? <Link to={item.href}>{item.label}</Link> : <span>{item.label}</span>}
+              <Check checked={false} onClick={item.onCheck} label={item.label} />
+              <Link to={item.href}>{item.label}</Link>
               <Pill tone={item.urgent ? "pink" : "blue"}>{item.due}</Pill>
             </div>
           ))}
