@@ -23,6 +23,7 @@ import type {
   SwapRequest,
   Vacation,
 } from "../../../src/types";
+import { parseBoard } from "../../../src/stickerCatalog";
 import { choreMeta, prettyDate } from "../../../src/utils";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import { rotateChores } from "./cycles";
@@ -33,7 +34,7 @@ export type HouseData = Pick<
   AppState,
   | "theme" | "householdName" | "roommates" | "chores" | "expenses" | "inventory" | "swaps" | "agreedSwaps"
   | "votes" | "yourVote" | "comments" | "notes" | "resetEvery" | "customDays" | "vacations" | "scheduleFinalized" | "roles"
-  | "lastReset" | "history"
+  | "lastReset" | "history" | "stickers" | "placed" | "hiddenDecor"
 > & { inviteCode: string };
 
 const COLORS = ["blue", "pink", "yellow", "green", "purple", "peach"];
@@ -223,6 +224,7 @@ const load = protectedProcedure.query(async ({ ctx }): Promise<HouseData> => {
 
   const roles: Record<string, "admin" | "member"> = {};
   for (const p of house.members) roles[p.id] = p.role === "admin" ? "admin" : "member";
+  const board = parseBoard(me?.stickers);
 
   return {
     theme: me?.theme === "dark" ? "dark" : "light",
@@ -245,6 +247,9 @@ const load = protectedProcedure.query(async ({ ctx }): Promise<HouseData> => {
     vacations,
     scheduleFinalized: house.scheduleFinalized,
     roles,
+    stickers: board.cabinet,
+    placed: board.placed,
+    hiddenDecor: board.hidden,
   };
 });
 

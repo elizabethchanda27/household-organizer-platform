@@ -1,5 +1,6 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Bunny, Star } from "./illustrations";
+import { useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ProfileFace } from "./ui";
 import {
   IconBars,
   IconBell,
@@ -7,6 +8,7 @@ import {
   IconCalendar,
   IconCard,
   IconClipboard,
+  IconGear,
   IconHome,
   IconPlus,
   IconSpark,
@@ -15,6 +17,7 @@ import {
 import { Modals } from "./Modals";
 import { SearchField } from "./ui";
 import { useHousehold } from "../store";
+import { stickerLabel, stickerUrl } from "../stickers";
 import { cx } from "../utils";
 
 const links = [
@@ -43,12 +46,43 @@ export function ThemeSwitch() {
   );
 }
 
+type Drag = { kind: "new"; id: string; x: number; y: number } | { kind: "move"; n: number; id: string; x: number; y: number };
+
 export function Layout() {
-  const { notices, notifOpen, toggleNotif, openModal, toast, theme, signOut } = useHousehold();
+  const {
+    notices, notifOpen, toggleNotif, openModal, toast, theme, toggleTheme, signOut, currentUser,
+    stickers, setStickers, placed, placeSticker, movePlaced, removePlaced, restoreDecor,
+  } = useHousehold();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [ghost, setGhost] = useState<Drag | null>(null);
+  const [removing, setRemoving] = useState(false);
+
+  function beginDrag(next: Drag) {
+    setGhost(next);
+    const move = (event: PointerEvent) => {
+      setGhost((current) => (current ? { ...current, x: event.clientX, y: event.clientY } : current));
+    };
+    const up = (event: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setGhost(null);
+      const main = document.querySelector(".main");
+      if (!main) return;
+      const rect = main.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) return;
+      const x = Math.min(92, Math.max(4, ((event.clientX - rect.left) / rect.width) * 100));
+      const y = Math.min(94, Math.max(4, ((event.clientY - rect.top) / rect.height) * 100));
+      if (next.kind === "new") placeSticker(next.id, location.pathname, x, y);
+      else movePlaced(next.n, x, y);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
 
   return (
-    <div className={cx("shell", theme === "dark" && "is-dark")}>
+    <div className={cx("shell", theme === "dark" && "is-dark", removing && "removing")}>
       <aside className="sidebar only-desktop">
         <div className="brand">
           <span className="brand-scribble" aria-hidden />
@@ -63,45 +97,128 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <div className="theme-row">
-            <span>dark mode</span>
-            <ThemeSwitch />
+        <section className="sticker-cabinet" aria-label="Sticker cabinet">
+          <div className="cabinet-head">
+            <span>stickers</span>
+            <span className="cabinet-tools">
+              <button type="button" className="cabinet-default" onClick={restoreDecor}>default</button>
+              <button type="button" className="cabinet-add" aria-label="Add stickers" onClick={() => openModal({ type: "stickers" })}>
+                <IconPlus size={14} />
+              </button>
+            </span>
           </div>
           <button
             type="button"
-            className="nav-link sign-out"
-            onClick={signOut}
+            className={cx("cabinet-remove", removing && "on")}
+            aria-pressed={removing}
+            onClick={() => setRemoving((on) => !on)}
           >
+            {removing ? "done" : "remove"}
+          </button>
+          <p className="cabinet-hint">{removing ? "hover it, then press ×." : "drag onto the page."}</p>
+          <div className="cabinet-board">
+            {stickers.length === 0 ? (
+              <p className="cabinet-empty">add stickers, then drag them onto a page</p>
+            ) : (
+              stickers.map((id) => {
+                const url = stickerUrl(id);
+                if (!url) return null;
+                return (
+                  <div className="cabinet-sticker" key={id}>
+                    <img
+                      src={url}
+                      alt=""
+                      role="button"
+                      aria-label={`Drag ${stickerLabel(id)}`}
+                      draggable={false}
+                      onPointerDown={(event) => {
+                        if (event.button !== 0) return;
+                        event.preventDefault();
+                        beginDrag({ kind: "new", id, x: event.clientX, y: event.clientY });
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="cabinet-x"
+                      aria-label={`Remove ${stickerLabel(id)}`}
+                      onClick={() => setStickers(stickers.filter((sticker) => sticker !== id))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+        <div className="sidebar-foot">
+          <button
+            type="button"
+            className={cx("btn side-btn side-theme", theme === "dark" && "on")}
+            aria-pressed={theme === "dark"}
+            onClick={toggleTheme}
+          >
+            dark mode
+          </button>
+          <button type="button" className="btn side-btn side-signout" onClick={signOut}>
             sign out
           </button>
-          <div className="mascot">
-            <Star className="mascot-star" size={22} fill="#ffe08a" />
-            <Bunny pose="sit" size={118} shirt="#ff5d6c" />
-          </div>
         </div>
       </aside>
 
       <div className="main">
-        <div className="topbar only-desktop">
+        <div className="topbar">
           <SearchField />
+          <button type="button" className="icon-btn only-mobile" onClick={() => openModal({ type: "settings" })} aria-label="Settings">
+            <IconGear size={18} />
+          </button>
           <button type="button" className="icon-btn bell" onClick={toggleNotif} aria-label="Notifications">
             <IconBell />
             {notices.length > 0 ? <i className="dot" /> : null}
           </button>
           <NavLink to="/roommates" className="avatar-btn" aria-label="Your profile">
-            <Bunny size={34} />
+            <ProfileFace size={30} value={currentUser.accessory} />
           </NavLink>
         </div>
         <Outlet />
+        <div className="placed-stickers only-desktop">
+          {placed.filter((sticker) => sticker.page === location.pathname).map((sticker) => {
+            const url = stickerUrl(sticker.id);
+            if (!url) return null;
+            return (
+              <div
+                key={sticker.n}
+                className="placed-sticker"
+                tabIndex={0}
+                aria-label={`Move ${stickerLabel(sticker.id)}`}
+                style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}
+                onPointerDown={(event) => {
+                  if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+                  event.preventDefault();
+                  beginDrag({ kind: "move", n: sticker.n, id: sticker.id, x: event.clientX, y: event.clientY });
+                }}
+              >
+                <img src={url} alt={stickerLabel(sticker.id)} draggable={false} />
+                <button type="button" className="cabinet-x" aria-label={`Remove ${stickerLabel(sticker.id)} from the page`} onClick={() => removePlaced(sticker.n)}>
+                  ×
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
+      {ghost && stickerUrl(ghost.id) ? (
+        <img className="sticker-ghost" src={stickerUrl(ghost.id)} alt="" style={{ left: ghost.x, top: ghost.y }} />
+      ) : null}
 
       <nav className="tabbar only-mobile" aria-label="Mobile">
-        <NavLink to="/" end className={({ isActive }) => cx("tab", isActive && "on")} aria-label="Home"><IconHome /></NavLink>
-        <NavLink to="/chores" className={({ isActive }) => cx("tab", isActive && "on")} aria-label="Chores"><IconClipboard /></NavLink>
+        {links.map((link) => (
+          <NavLink key={link.to} to={link.to} end={link.end} className={({ isActive }) => cx("tab", isActive && "on")}>
+            {link.icon}
+            <span>{link.label}</span>
+          </NavLink>
+        ))}
         <button type="button" className="tab-plus" aria-label="Add" onClick={() => openModal({ type: "plus" })}><IconPlus /></button>
-        <NavLink to="/tracker" className={({ isActive }) => cx("tab", isActive && "on")} aria-label="Tracker"><IconBars /></NavLink>
-        <NavLink to="/roommates" className={({ isActive }) => cx("tab", isActive && "on")} aria-label="Roommates"><IconUsers /></NavLink>
       </nav>
 
       {notifOpen ? (
@@ -109,10 +226,11 @@ export function Layout() {
           <button type="button" className="scrim" aria-label="Close notifications" onClick={toggleNotif} />
           <div className="notif" role="dialog" aria-label="Notifications">
             <strong>house updates</strong>
-            {notices.length === 0 ? <p>you're all caught up.</p> : notices.map((notice) => (
+            {notices.length === 0 ? <p>you're all caught up.</p> : notices.map((notice, index) => (
               <button
                 type="button"
                 key={notice.id}
+                className={cx("notice-bubble", ["blue", "pink", "yellow", "green", "purple", "peach"][index % 6])}
                 onClick={() => {
                   toggleNotif();
                   navigate(notice.href);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AuthCard } from "../auth/AuthCard";
+import { AuthStage } from "../auth/AuthStage";
 import { Field } from "../components/ui";
 import { createSupabaseComponentClient } from "../utils/supabase/component";
 import { api } from "../utils/trpc/api";
@@ -33,15 +33,17 @@ export function LoginPage() {
   };
 
   return (
-    <AuthCard>
-      <h1 className="display small">roominate</h1>
-      <p className="script">welcome back!</p>
-      <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void logIn(); }}>
-        <Field label="email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@unc.edu" required /></Field>
-        <Field label="password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
-        <button className="btn btn-dark" type="submit">log in</button>
-      </form>
-      <Link className="btn btn-ghost" to="/signup">new here? sign up</Link>
-    </AuthCard>
+    <AuthStage>
+      <article className="card login-square">
+        <h1 className="display small">roominate</h1>
+        <p className="script">welcome back!</p>
+        <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void logIn(); }}>
+          <Field label="email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+          <Field label="password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+          <button className="btn btn-dark" type="submit">log in</button>
+        </form>
+        <Link className="btn btn-signup" to="/signup">new here? sign up</Link>
+      </article>
+    </AuthStage>
   );
 }

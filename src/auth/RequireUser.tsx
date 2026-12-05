@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { HouseholdProvider } from "../store";
 import { api } from "../utils/trpc/api";
 import { AuthCard } from "./AuthCard";
+import { HouseLoading } from "./HouseLoading";
 
 export function RequireUser({ children }: { children: ReactNode }) {
   const profile = api.profiles.getAuthedUserProfile.useQuery();
@@ -21,7 +22,7 @@ export function RequireUser({ children }: { children: ReactNode }) {
       </AuthCard>
     );
   }
-  if (!profile.data || !house.data) return <AuthCard><p className="quiet">loading your house…</p></AuthCard>;
+  if (!profile.data || !house.data) return <HouseLoading />;
 
   return (
     <HouseholdProvider key={profile.data.id} userId={profile.data.id} initial={house.data}>

@@ -1,3 +1,4 @@
+import { Decor } from "../components/Decor";
 import { Star } from "../components/illustrations";
 import { useHousehold } from "../store";
 import type { InventoryItem } from "../types";
@@ -55,22 +56,26 @@ export function InventoryPage() {
             ))}
           </tbody>
         </table>
-        <Star className="float-star" size={22} />
+        <Decor id="inventory-star" className="star-slot">
+          <Star className="float-star" size={22} />
+        </Decor>
       </article>
 
       <div className="only-mobile m-inv">
-        <div className="tabs">
-          <button type="button" className={cx(inventoryFilter === "all" && "on")} onClick={() => setInventoryFilter("all")}>supplies</button>
-          <button type="button" className={cx(inventoryFilter === "restock" && "on")} onClick={() => setInventoryFilter("restock")}>restock requests ({inventory.filter((item) => item.requested).length})</button>
+        <div className="filters">
+          <button type="button" className={cx("chip", inventoryFilter === "all" && "on")} onClick={() => setInventoryFilter("all")}>all</button>
+          <button type="button" className={cx("chip pink", inventoryFilter === "low" && "on")} onClick={() => setInventoryFilter("low")}>low stock ({lowCount})</button>
+          <button type="button" className={cx("chip yellow", inventoryFilter === "restock" && "on")} onClick={() => setInventoryFilter("restock")}>need restock ({restockCount})</button>
         </div>
-        {(inventoryFilter === "restock" ? inventory.filter((item) => item.requested || item.status === "need restock") : inventory).map((item) => (
+        {visible.map((item) => (
           <div className="supply-row" key={item.id}>
             <span className="item-ico">{glyph(item.name)}</span>
             <span>
               <strong>{item.name}</strong>
+              <small>{item.stockLabel} · {item.lastRestocked === "—" ? "not restocked yet" : `${item.lastRestocked} · ${item.restockedBy}`}</small>
               <span className="stock-bar"><i style={{ width: `${item.level}%` }} /></span>
             </span>
-            <em className={cx("status", stockTone(item))}>{item.status === "ok" ? "good" : "low"}</em>
+            <em className={cx("status", stockTone(item))}>{item.status}</em>
             {item.requested ? (
               <button type="button" className="btn tiny" onClick={() => undoRestock(item.id)}>undo</button>
             ) : item.status === "ok" || item.status === "good" ? null : (
