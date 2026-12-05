@@ -4,7 +4,7 @@ import { useHousehold } from "../store";
 import { Bunny, Disc, Heart, Polaroid, SkyPhoto, Star, Vinyl } from "../components/illustrations";
 import { IconCalendar, IconList, IconMore, IconPlane, IconShare, IconSwap } from "../components/icons";
 import { Check, Dots, PersonPill, Pill, ProgressMeter, RoommateCard } from "../components/ui";
-import { cx, cycleLabel, fairnessScore, money, nextResetLabel, thisMonth } from "../utils";
+import { cx, cycleLabel, fairnessScore, money, nextResetLabel, thisMonth, isAwayNow } from "../utils";
 
 export function ChoresPage() {
   const household = useHousehold();

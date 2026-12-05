@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { weekDays } from "../data";
+import { buildWeek } from "../week";
 import { useHousehold } from "../store";
 import { Bunny, Heart, Polaroid, SkyPhoto, Star, Vinyl, Barcode } from "../components/illustrations";
 import { IconArrow, IconBell, IconBox, IconCalendar, IconCard, IconClipboard, IconGear, IconPlus, IconSpark, IconSwap, IconUsers } from "../components/icons";
@@ -16,7 +16,7 @@ export function HomePage() {
     return presenceLabel(trip);
   };
   const preview = [...chores].sort((a, b) => Number(a.completed) - Number(b.completed));
-  
+  const { days: weekDays, cycle } = buildWeek(chores, resetEvery, customDays, lastReset);
   const upcoming: { id: string; label: string; due: string; urgent?: boolean; href: string; onCheck: () => void }[] = [];
   if (!yourVote) {
     upcoming.push({ id: "vote", label: "vote on new schedule", due: "due today!", urgent: true, href: "/schedule/vote", onCheck: () => navigate("/schedule/vote") });
@@ -181,7 +181,7 @@ export function HomePage() {
           <Polaroid className="tiny-polaroid"><SkyPhoto /></Polaroid>
           <Star size={20} fill="#ffe08a" />
         </div>
-        <p className="week-pill">{cycleLabel(lastReset, resetEvery, customDays)}</p>
+        <p className="week-pill">{cycle.label}</p>
         <article className="card">
           <h2 className="card-title">household status</h2>
           <ProgressMeter />
