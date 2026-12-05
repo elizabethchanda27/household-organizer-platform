@@ -14,7 +14,16 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
 
   const logIn = async () => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const cleanEmail = email.trim();
+
+    // Log out whoever was here before, so a wrong password doesn't leave you in their account.
+    const { data: current } = await supabase.auth.getSession();
+    if (current.session && current.session.user.email !== cleanEmail.toLowerCase()) {
+      await supabase.auth.signOut();
+      await apiUtils.invalidate();
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     if (error) {
       window.alert(error.message);
     } else {
@@ -28,7 +37,7 @@ export function LoginPage() {
       <h1 className="display small">roominate</h1>
       <p className="script">welcome back!</p>
       <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void logIn(); }}>
-        <Field label="email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        <Field label="email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@unc.edu" required /></Field>
         <Field label="password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
         <button className="btn btn-dark" type="submit">log in</button>
       </form>
