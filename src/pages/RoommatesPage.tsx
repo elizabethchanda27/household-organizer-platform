@@ -1,13 +1,13 @@
 import { Star } from "../components/illustrations";
 import { RoommateCard } from "../components/ui";
 import { useHousehold } from "../store";
-import { prettyRange } from "../utils";
+import { isAwayNow, presenceLabel } from "../utils";
 
 export function RoommatesPage() {
   const { roommates, householdName, setHouseholdName, openModal, showToast, signOut, vacations, inviteCode } = useHousehold();
   const awayLabel = (id: string) => {
     const trip = vacations[id];
-    return trip?.enabled ? `away · ${prettyRange(trip.from, trip.to)}` : "home";
+    return presenceLabel(trip);
   };
 
   async function copyInvite() {
@@ -35,7 +35,7 @@ export function RoommatesPage() {
             key={roommate.id}
             roommate={roommate}
             extra={<small>{roommate.duties}</small>}
-            badge={{ away: Boolean(vacations[roommate.id]?.enabled), label: awayLabel(roommate.id) }}
+            badge={{ away: isAwayNow(vacations[roommate.id]), label: awayLabel(roommate.id) }}
           />
         ))}
       </div>

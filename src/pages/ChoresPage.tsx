@@ -33,7 +33,7 @@ export function ChoresPage() {
       if (choreSort === "score") return b.score - a.score;
       return 0;
     });
-  const away = roommates.find((roommate) => vacations[roommate.id]?.enabled);
+  const away = roommates.find((roommate) => isAwayNow(vacations[roommate.id]));
   const awayTrip = away ? vacations[away.id] : undefined;
   const pending = swaps.find((swap) => swap.status === "pending");
   const january = expenses.filter((expense) => expense.month === thisMonth());

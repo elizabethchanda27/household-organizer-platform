@@ -5,14 +5,14 @@ import { Bunny, Heart, Polaroid, SkyPhoto, Star, Vinyl, Barcode } from "../compo
 import { IconArrow, IconBell, IconBox, IconCalendar, IconCard, IconClipboard, IconGear, IconPlus, IconSpark, IconSwap, IconUsers } from "../components/icons";
 import { Check, MiniBunny, Pill, ProgressMeter, RoommateCard, ScrollBox } from "../components/ui";
 import { Dots } from "../components/ui";
-import { cx, cycleLabel, prettyDate, prettyRange, thisMonth } from "../utils";
+import { cx, cycleLabel, isAwayNow, prettyDate, presenceLabel, thisMonth } from "../utils";
 
 export function HomePage() {
   const { householdName, lastReset, resetEvery, customDays, chores, roommates, goals, upNext, expenses, vacations, toggleChore, toggleGoal, toggleUpNext, openModal, toggleNotif, notices } = useHousehold();
   const dates = expenses.filter((expense) => expense.month === thisMonth());
   const awayLabel = (id: string) => {
     const trip = vacations[id];
-    return trip?.enabled ? `away · ${prettyRange(trip.from, trip.to)}` : "home";
+    return presenceLabel(trip);
   };
   const preview = chores.filter((chore) => chore.onHome);
 
@@ -91,7 +91,7 @@ export function HomePage() {
                     key={roommate.id}
                     roommate={roommate}
                     href="/roommates"
-                    badge={{ away: Boolean(vacations[roommate.id]?.enabled), label: awayLabel(roommate.id) }}
+                    badge={{ away: isAwayNow(vacations[roommate.id]), label: awayLabel(roommate.id) }}
                   />
                 ))}
               </div>
@@ -176,7 +176,7 @@ export function HomePage() {
           </header>
           <ul className="home-away">
             {roommates.map((roommate) => {
-              const away = Boolean(vacations[roommate.id]?.enabled);
+              const away = isAwayNow(vacations[roommate.id]);
               return (
                 <li key={roommate.id}>
                   <b>{roommate.name}</b>
