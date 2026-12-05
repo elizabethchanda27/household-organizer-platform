@@ -6,10 +6,10 @@ import { Heart, Polaroid, SkyPhoto, Star, Vinyl, Barcode } from "../components/i
 import { IconArrow, IconBars, IconBox, IconCalendar, IconCard, IconClipboard, IconGear, IconPlus, IconSpark, IconSwap, IconUsers } from "../components/icons";
 import { Check, MiniBunny, Pill, ProgressMeter, RoommateCard, ScrollBox } from "../components/ui";
 import { Dots } from "../components/ui";
-import { cx, cycleLabel, isAwayNow, prettyDate, presenceLabel, thisMonth } from "../utils";
+import { cx, isAwayNow, prettyDate, presenceLabel, thisMonth } from "../utils";
 
 export function HomePage() {
-const { householdName, lastReset, resetEvery, customDays, chores, roommates, goals, upNext, expenses, vacations, toggleChore, toggleGoal, toggleUpNext, openModal, currentUserId, yourVote, inventory, toggleShare, undoRestock, markRestocked } = useHousehold();
+const { householdName, lastReset, resetEvery, customDays, chores, roommates, goals, expenses, vacations, toggleChore, toggleGoal, openModal, currentUserId, yourVote, inventory, toggleShare, markRestocked } = useHousehold();
 const navigate = useNavigate();  const dates = expenses.filter((expense) => expense.month === thisMonth());
   const awayLabel = (id: string) => {
     const trip = vacations[id];
