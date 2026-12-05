@@ -46,6 +46,7 @@ interface HouseholdStore extends AppState {
   setReset: (every: AppState["resetEvery"]) => void;
   setCustomDays: (days: number) => void;
   setVacation: (id: string, partial: Partial<Vacation>) => void;
+  saveVacation: () => Promise<void>;
   toggleGoal: (id: string) => void;
   toggleUpNext: (id: string) => void;
   addNote: (text: string) => void;
@@ -389,6 +390,16 @@ export function HouseholdProvider({ userId, initial, children }: ProviderProps) 
         const existing = current.vacations[id] ?? defaultVacation();
         return withSchema(current, { ...current, vacations: { ...current.vacations, [id]: { ...existing, ...partial } } });
       });
+    },
+    async saveVacation() {
+      try {
+        const result = await client.schedule.applyVacation.mutate();
+        await refresh();
+        flash((current) => current, result.message);
+      } catch (error) {
+        console.error(error);
+        flash((current) => current, "couldn't save that — check your connection");
+      }
     },
     toggleGoal(id) {
       setState((current) => ({

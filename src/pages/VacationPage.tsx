@@ -11,12 +11,12 @@ const preferences: { id: VacationPreference; label: string }[] = [
 ];
 
 export function VacationPage() {
-  const { currentUserId, currentUser, vacations, setVacation, roommates, showToast } = useHousehold();
+  const { currentUserId, currentUser, vacations, setVacation, saveVacation, roommates } = useHousehold();
   const trip = vacations[currentUserId];
   const copy = {
-    auto: "your chores will be temporarily redistributed among available roommates.",
-    pause: "your chores will be paused for this week.",
-    specific: "your chores will go to the roommates you pick.",
+    auto: "when you save, your open chores this cycle go to the available roommates with the lightest load.",
+    pause: "your chores stay paused while you're away, and the next rotation skips you.",
+    specific: "when you save, your open chores this cycle are split between the roommates you pick.",
   }[trip?.preference ?? "auto"];
 
   if (!trip) return null;
@@ -97,7 +97,7 @@ export function VacationPage() {
           <b>while you're away</b>
           <p>{copy}</p>
         </div>
-        <button type="button" className="btn btn-dark" onClick={() => showToast(trip.enabled ? "vacation mode saved" : "you're marked available")}>
+        <button type="button" className="btn btn-dark" onClick={() => void saveVacation()}>
           save changes
         </button>
         <Star className="float-star" size={20} fill="#ffe08a" />
