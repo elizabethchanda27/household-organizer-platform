@@ -4,7 +4,7 @@ import { createSeed, STORAGE_KEY } from "./data";
 import { createSupabaseComponentClient } from "./utils/supabase/component";
 import { api } from "./utils/trpc/api";
 import type { RouterOutputs } from "./utils/trpc/api";
-import { thisMonth, uid } from "./utils";
+import { isAwayNow, thisMonth, uid } from "./utils";
 import { mirrorSchema } from "./schema";
 import type {
   AppState,
@@ -260,7 +260,7 @@ export function HouseholdProvider({ userId, initial, children }: ProviderProps) 
     if (!state.yourVote) items.push({ id: "vote", text: "week 04 schedule is ready for your vote", href: "/schedule/vote" });
     const low = state.inventory.find((item) => item.status === "need restock" || item.status === "low stock");
     if (low) items.push({ id: "stock", text: `${low.name} is running low`, href: "/inventory" });
-    const away = state.roommates.find((roommate) => state.vacations[roommate.id]?.enabled);
+    const away = state.roommates.find((roommate) => isAwayNow(state.vacations[roommate.id]));
     if (away) items.push({ id: "away", text: `${away.name} is away this week`, href: "/schedule/vacation" });
     return items;
   }, [state.swaps, state.yourVote, state.inventory, state.roommates, state.vacations]);

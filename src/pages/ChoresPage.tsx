@@ -5,7 +5,7 @@ import { Bunny, Disc, Heart, Polaroid, SkyPhoto, Star, Vinyl } from "../componen
 import { IconCalendar, IconList, IconMore, IconPlane, IconShare, IconSwap } from "../components/icons";
 import { Check, Dots, PersonPill, Pill, ProgressMeter, RoommateCard } from "../components/ui";
 import { downloadCalendar } from "../calendar";
-import { cx, cycleLabel, fairnessScore, money, nextResetLabel, thisMonth } from "../utils";
+import { cx, cycleLabel, isAwayNow, fairnessScore, money, nextResetLabel, thisMonth } from "../utils";
 
 export function ChoresPage() {
   const household = useHousehold();
@@ -34,7 +34,7 @@ export function ChoresPage() {
       if (choreSort === "score") return b.score - a.score;
       return 0;
     });
-  const away = roommates.find((roommate) => vacations[roommate.id]?.enabled);
+  const away = roommates.find((roommate) => isAwayNow(vacations[roommate.id]));
   const awayTrip = away ? vacations[away.id] : undefined;
   const pending = swaps.find((swap) => swap.status === "pending");
   const january = expenses.filter((expense) => expense.month === thisMonth());

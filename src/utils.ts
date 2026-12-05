@@ -29,6 +29,19 @@ export function thisMonth() {
   return todayIso().slice(0, 7);
 }
 
+// Away right now: vacation mode on AND today falls inside the dates.
+export function isAwayNow(trip: { enabled: boolean; from: string; to: string } | undefined) {
+  if (!trip?.enabled) return false;
+  const today = todayIso();
+  return trip.from <= today && today <= trip.to;
+}
+
+// Badge text: "away · dec 5 – dec 8", "trip planned · dec 10 – dec 12", or "home".
+export function presenceLabel(trip: { enabled: boolean; from: string; to: string } | undefined) {
+  if (!trip?.enabled || trip.to < todayIso()) return "home";
+  return `${isAwayNow(trip) ? "away" : "trip planned"} · ${prettyRange(trip.from, trip.to)}`;
+}
+
 export function prettyRange(from: string, to: string) {
   return `${prettyDate(from)} – ${prettyDate(to)}`;
 }
